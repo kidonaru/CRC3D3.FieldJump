@@ -131,6 +131,7 @@ namespace CRC3D3.FieldJump
         private float launchSpeed;
         private float takeoffY;
         private float fallWeight;
+        private float armFallWeight;
         private Vector3? lastGround;
         private JumpPose pose;
         private const float SkirtInertia = 0.16f;
@@ -199,7 +200,7 @@ namespace CRC3D3.FieldJump
         {
             UpdateSkirt(false);
             phase = Phase.Ground;
-            fallWeight = 0f;
+            fallWeight = armFallWeight = 0f;
             horizontalVelocity = Vector3.zero;
             lastGround = null;
             runningJump = false;
@@ -271,7 +272,7 @@ namespace CRC3D3.FieldJump
         {
             phase = Phase.Flight;
             takeoffY = transform.position.y;
-            fallWeight = 0f;
+            fallWeight = armFallWeight = 0f;
             speed = launchSpeed = velocity;
         }
 
@@ -392,10 +393,13 @@ namespace CRC3D3.FieldJump
                 pose = new JumpPose(actor.maid.body0.m_trBones);
 
             if (InFlight)
-                fallWeight = Mathf.SmoothStep(0f, 1f, (takeoffY - transform.position.y - FallStart) / 1.5f);
-            float fall = phase == Phase.Landing
-                ? fallWeight * Mathf.SmoothStep(1f, 0f, elapsed / 0.12f)
-                : InFlight ? fallWeight : 0f;
+            {
+                float drop = takeoffY - transform.position.y - FallStart;
+                fallWeight = Mathf.SmoothStep(0f, 1f, drop / 1.5f);
+                armFallWeight = Mathf.SmoothStep(0f, 1f, drop / 3.5f);
+            }
+            float blend = phase == Phase.Landing ? Mathf.SmoothStep(1f, 0f, elapsed / 0.12f)
+                : InFlight ? 1f : 0f;
             float crouch = 0f;
             float tuck = 0f;
             if (runningJump)
@@ -435,7 +439,7 @@ namespace CRC3D3.FieldJump
             }
             else
                 crouch = Mathf.Sin(Mathf.PI * elapsed / LandTime);
-            pose.Apply(crouch, tuck, transform, fall);
+            pose.Apply(crouch, tuck, transform, fallWeight * blend, armFallWeight * blend);
         }
     }
 }
