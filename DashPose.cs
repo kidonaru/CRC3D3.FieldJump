@@ -103,16 +103,16 @@ namespace CRC3D3.FieldJump
             // 角度は鉛直下向きから進行方向を正とする。前脚と反対側の腕を振り上げる。
             var front = leftLeads ? left : right;
             var back = leftLeads ? right : left;
-            front[0].Apply(player, weight, Mathf.Lerp(54f + 16f * lift, 23f, reach));
-            front[1].Apply(player, weight, Mathf.Lerp(-28f + 15f * lift, 5f, reach));
-            front[2].Apply(player, weight, Mathf.Lerp(62f, 86f, reach));
-            back[0].Apply(player, weight, Mathf.Lerp(-24f + 16f * lift, -10f, reach));
-            back[1].Apply(player, weight, Mathf.Lerp(-82f, -37f, reach));
-            back[2].Apply(player, weight, Mathf.Lerp(23f, 53f, reach));
-            front[3].Apply(player, weight, Mathf.Lerp(-54f, -23f, reach));
-            front[4].Apply(player, weight, Mathf.Lerp(8f, 29f, reach));
-            back[3].Apply(player, weight, Mathf.Lerp(38f, 12f, reach));
-            back[4].Apply(player, weight, Mathf.Lerp(108f, 66f, reach));
+            front[0].Apply(player, weight, Mathf.Lerp(36f + 15f * lift, 18f, reach));
+            front[1].Apply(player, weight, Mathf.Lerp(-33f + 10f * lift, 2f, reach));
+            front[2].Apply(player, weight, Mathf.Lerp(47f, 83f, reach));
+            back[0].Apply(player, weight, Mathf.Lerp(-17f + 22f * lift, -6f, reach));
+            back[1].Apply(player, weight, Mathf.Lerp(-55f - 13f * lift, -28f, reach));
+            back[2].Apply(player, weight, Mathf.Lerp(18f, 60f, reach));
+            front[3].Apply(player, weight, Mathf.Lerp(-40f + 12f * lift, -14f, reach));
+            front[4].Apply(player, weight, Mathf.Lerp(13f + 10f * lift, 31f, reach));
+            back[3].Apply(player, weight, Mathf.Lerp(27f - 9f * lift, 8f, reach));
+            back[4].Apply(player, weight, Mathf.Lerp(98f - 11f * lift, 55f, reach));
             applied = true;
         }
 

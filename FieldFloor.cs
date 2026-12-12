@@ -13,10 +13,14 @@ namespace CRC3D3.FieldJump
         private readonly Dictionary<MeshRenderer, MeshCollider> probes = new Dictionary<MeshRenderer, MeshCollider>();
         private readonly Dictionary<Mesh, Mesh> copies = new Dictionary<Mesh, Mesh>();
         private Scene scene;
+        private BoxCollider parkWall;
         internal float LowerLimit { get; private set; } = float.NegativeInfinity;
 
         public void Clear()
         {
+            if (parkWall != null)
+                parkWall.enabled = true;
+            parkWall = null;
             if (scene.IsValid() && scene.isLoaded)
                 SceneManager.UnloadSceneAsync(scene);
             surfaces.Clear();
@@ -34,6 +38,13 @@ namespace CRC3D3.FieldJump
             var renderers = new List<MeshRenderer>();
             foreach (var bg in Object.FindObjectsOfType<MoveBG>())
             {
+                // 噴水横の平坦な通路を塞ぐ境界だけを開ける。
+                if (bg.BGData?.uniqueName == "SquarePark" &&
+                    bg.transform.Find("kabe/WallCube (286)")?.GetComponent<BoxCollider>() is BoxCollider wall && wall.enabled)
+                {
+                    parkWall = wall;
+                    wall.enabled = false;
+                }
                 bg.GetComponentsInChildren(true, renderers);
                 foreach (var renderer in renderers)
                 {

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
 using CrcMove;
@@ -14,10 +15,13 @@ namespace CRC3D3.FieldJump
         private static ConfigEntry<KeyCode> jumpKey;
         private static ConfigEntry<float> height;
         private static ConfigEntry<float> warpDistance;
+        private static ConfigEntry<bool> reduceSkirtSway;
 
         private void Awake()
         {
             jumpKey = Config.Bind("Input", "Jump", KeyCode.Space, "フィールドでジャンプするキー");
+            reduceSkirtSway = Config.Bind("Motion", "ReduceSkirtSway", true,
+                "ジャンプ中とダッシュ中に主人公と同行メイドのスカートの揺れを抑える");
             height = Config.Bind("Jump", "Height", 1.8f, new ConfigDescription(
                 "ジャンプの高さ（m）", new AcceptableValueRange<float>(0.2f, 4f)));
             warpDistance = Config.Bind("Follow", "WarpDistance", 10f, new ConfigDescription(
@@ -64,6 +68,7 @@ namespace CRC3D3.FieldJump
 
                 bool pressed = chaser == null && canMove && Scourt.Utility.InputUtility.GetKeyDown(jumpKey.Value);
                 jump.Step(actor, pressed, height.Value);
+                jump.UpdateSkirt(reduceSkirtSway.Value);
             }
             return false;
         }
@@ -110,7 +115,9 @@ namespace CRC3D3.FieldJump
         private const float LandTime = 0.18f;
         private const float AirAcceleration = 9f;
         private const float AirTurnAcceleration = 14f;
+        private const float DashAirTurnAcceleration = 22f;
         private const float AirDrag = 0.35f;
+        private const float DashAirDrag = 2.3f;
         private Vector3 horizontalVelocity;
         private BaseMoveController owner;
         private FieldFloor floor;
@@ -123,8 +130,37 @@ namespace CRC3D3.FieldJump
         private float launchSpeed;
         private Vector3? lastGround;
         private JumpPose pose;
+        private const float SkirtInertia = 0.16f;
+        private static readonly System.Func<BaseMoveController, bool> IsDashing =
+            AccessTools.MethodDelegate<System.Func<BaseMoveController, bool>>(
+                AccessTools.Method(typeof(BaseMoveController), "IsDashing"));
+        private readonly List<DynamicSkirtBone> skirts = new List<DynamicSkirtBone>();
+        private bool reducingSway;
 
         internal bool InFlight => phase == Phase.Flight;
+
+        internal void UpdateSkirt(bool enabled)
+        {
+            bool active = enabled && owner.maid != null && owner.maid.body0 != null &&
+                (phase != Phase.Ground || (owner.IsMove && IsDashing(owner)));
+            if (active == reducingSway)
+                return;
+
+            reducingSway = active;
+            if (active)
+            {
+                owner.maid.body0.GetComponentsInChildren(skirts);
+                skirts.RemoveAll(s => s.IsAnchorInertiaChanged || !s.isActiveAndEnabled);
+                foreach (var skirt in skirts)
+                    skirt.ChangeInertia(SkirtInertia, transform);
+                return;
+            }
+
+            foreach (var skirt in skirts)
+                if (skirt != null && skirt.IsAnchorInertiaChanged && skirt.TempAnchorInertiaValue == SkirtInertia)
+                    skirt.RevertInertia();
+            skirts.Clear();
+        }
 
         internal Vector3 HorizontalMove(PlayerMoveController player, Vector3 movement)
         {
@@ -144,16 +180,21 @@ namespace CRC3D3.FieldJump
             {
                 float alignment = horizontalVelocity == Vector3.zero ? 1f :
                     Vector3.Dot(horizontalVelocity.normalized, movement.normalized);
-                float acceleration = Mathf.Lerp(AirTurnAcceleration, AirAcceleration, alignment);
+                float turn = InFlight && runningJump && player.IsDush ? DashAirTurnAcceleration : AirTurnAcceleration;
+                float acceleration = Mathf.Lerp(turn, AirAcceleration, alignment);
                 horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, movement, acceleration * Time.deltaTime);
             }
             else
-                horizontalVelocity *= Mathf.Exp(-AirDrag * Time.deltaTime);
+            {
+                float drag = runningJump && InFlight ? DashAirDrag : AirDrag;
+                horizontalVelocity *= Mathf.Exp(-drag * Time.deltaTime);
+            }
             return horizontalVelocity;
         }
 
         internal void ResetMotion()
         {
+            UpdateSkirt(false);
             phase = Phase.Ground;
             horizontalVelocity = Vector3.zero;
             lastGround = null;
