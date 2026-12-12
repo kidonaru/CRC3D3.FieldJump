@@ -113,6 +113,7 @@ namespace CRC3D3.FieldJump
         private enum Phase { Ground, PushOff, Flight, Landing }
         private const float PushTime = 0.07f;
         private const float LandTime = 0.18f;
+        private const float FallStart = 1f;
         private const float AirAcceleration = 9f;
         private const float AirTurnAcceleration = 14f;
         private const float DashAirTurnAcceleration = 22f;
@@ -128,6 +129,8 @@ namespace CRC3D3.FieldJump
         private float elapsed;
         private float speed;
         private float launchSpeed;
+        private float takeoffY;
+        private float fallWeight;
         private Vector3? lastGround;
         private JumpPose pose;
         private const float SkirtInertia = 0.16f;
@@ -196,6 +199,7 @@ namespace CRC3D3.FieldJump
         {
             UpdateSkirt(false);
             phase = Phase.Ground;
+            fallWeight = 0f;
             horizontalVelocity = Vector3.zero;
             lastGround = null;
             runningJump = false;
@@ -263,6 +267,14 @@ namespace CRC3D3.FieldJump
                    ledge.collider == hit.collider && ledge.normal.y > 0.5f;
         }
 
+        private void BeginFlight(float velocity)
+        {
+            phase = Phase.Flight;
+            takeoffY = transform.position.y;
+            fallWeight = 0f;
+            speed = launchSpeed = velocity;
+        }
+
         internal void Step(BaseMoveController actor, bool pressed, float height)
         {
             owner = actor;
@@ -287,8 +299,8 @@ namespace CRC3D3.FieldJump
             {
                 if (!floor.Find(transform.position, 0.35f, 0.25f, out float ground))
                 {
-                    phase = Phase.Flight;
-                    elapsed = speed = launchSpeed = 0f;
+                    BeginFlight(0f);
+                    elapsed = 0f;
                     runningJump = false;
                 }
                 else
@@ -306,9 +318,8 @@ namespace CRC3D3.FieldJump
                     if (phase != Phase.PushOff || elapsed < PushTime)
                         return;
 
-                    phase = Phase.Flight;
+                    BeginFlight(Mathf.Sqrt(2f * gravity * height));
                     captureStride = runningJump;
-                    speed = launchSpeed = Mathf.Sqrt(2f * gravity * height);
                     elapsed -= PushTime;
                     dt = elapsed;
                 }
@@ -380,14 +391,21 @@ namespace CRC3D3.FieldJump
             if (pose == null || pose.Root != actor.maid.body0.m_trBones)
                 pose = new JumpPose(actor.maid.body0.m_trBones);
 
+            if (InFlight)
+                fallWeight = Mathf.SmoothStep(0f, 1f, (takeoffY - transform.position.y - FallStart) / 1.5f);
+            float fall = phase == Phase.Landing
+                ? fallWeight * Mathf.SmoothStep(1f, 0f, elapsed / 0.12f)
+                : InFlight ? fallWeight : 0f;
+            float crouch = 0f;
+            float tuck = 0f;
             if (runningJump)
             {
                 if (phase == Phase.PushOff)
-                    pose.Apply(0.25f * Mathf.SmoothStep(0f, 1f, elapsed / PushTime), 0f);
+                    crouch = 0.25f * Mathf.SmoothStep(0f, 1f, elapsed / PushTime);
                 else if (phase == Phase.Landing)
                 {
                     pose.Dash.Apply(transform, Mathf.SmoothStep(1f, 0f, elapsed / 0.13f), 1f, 1f);
-                    pose.Apply(0.32f * Mathf.Sin(Mathf.PI * elapsed / LandTime), 0f);
+                    crouch = Mathf.Lerp(0.32f, 1f, fallWeight) * Mathf.Sin(Mathf.PI * elapsed / LandTime);
                 }
                 else
                 {
@@ -400,12 +418,8 @@ namespace CRC3D3.FieldJump
                         Mathf.SmoothStep(0f, 1f, elapsed / 0.35f),
                         Mathf.SmoothStep(0f, 1f, -speed / launchSpeed));
                 }
-                return;
             }
-
-            float crouch = 0f;
-            float tuck = 0f;
-            if (phase == Phase.PushOff)
+            else if (phase == Phase.PushOff)
                 crouch = Mathf.SmoothStep(0f, 1f, elapsed / PushTime);
             else if (phase == Phase.Flight)
             {
@@ -421,7 +435,7 @@ namespace CRC3D3.FieldJump
             }
             else
                 crouch = Mathf.Sin(Mathf.PI * elapsed / LandTime);
-            pose.Apply(crouch, tuck);
+            pose.Apply(crouch, tuck, transform, fall);
         }
     }
 }
