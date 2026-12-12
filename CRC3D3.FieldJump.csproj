@@ -5,7 +5,7 @@
     <ManagedDir>$(GameDir)\CRC 3D 3_Data\Managed</ManagedDir>
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
     <DeployDir Condition="'$(DeployDir)' == ''">$(GameDir)\BepInEx\plugins\$(AssemblyName)</DeployDir>
-    <Version>0.6.3</Version>
+    <Version>0.7.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="$(GameDir)\BepInEx\core\BepInEx.dll;$(GameDir)\BepInEx\core\0Harmony.dll" Private="false" />
