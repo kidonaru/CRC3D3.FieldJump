@@ -108,8 +108,8 @@ zip の中身をゲームフォルダ（``CRC 3D 3.exe`` のあるフォルダ�
 BepInEx 5 と、``BepInEx\config\BepInEx.cfg`` の ``[Chainloader] HideManagerGameObject = true`` が必要です。
 
 ### 導入と使い方
-導入方法・使い方・設定は、README にまとめています。
-- [$PluginName のページ](https://github.com/$repo/blob/$tag/README.md)
+導入方法・使い方・設定は、ドキュメントサイトにまとめています。
+- [$PluginName のページ]($DocsUrl)
 - [BepInEx の導入](https://kidonaru.github.io/CRC3D3.Docs/guide/bepinex)
 
 ### 変更点

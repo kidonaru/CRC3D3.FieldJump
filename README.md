@@ -10,19 +10,10 @@ CRC 3D 3 のフィールドで、ジャンプして段差や障害物を越え�
 
 ## 導入と使い方
 
-- [FieldJump のダウンロード](https://github.com/kidonaru/CRC3D3.FieldJump/releases/latest)
+導入方法・使い方・設定は、ドキュメントサイトにまとめています。
+
+- [FieldJump のページ](https://kidonaru.github.io/CRC3D3.Docs/plugins/field-jump)
 - [BepInEx の導入](https://kidonaru.github.io/CRC3D3.Docs/guide/bepinex)（はじめて MOD を入れるときはここから）
-
-zip の中身をゲームフォルダ（`CRC 3D 3.exe` のあるフォルダ）へそのまま展開してください。
-
-初回起動後にゲームを終了し、`BepInEx\config\CRC3D3.FieldJump.cfg` を編集すると設定を変えられます。
-
-| 設定 | 既定値 | 内容 |
-|---|---|---|
-| `[Input] Jump` | `Space` | ジャンプに使うキー |
-| `[Jump] Height` | `1.8` | ジャンプの高さ（0.2～4 m） |
-| `[Follow] WarpDistance` | `20` | 同行メイドがワープする距離（3～100 m） |
-| `[Motion] ReduceSkirtSway` | `true` | ダッシュ中とジャンプ中のスカートの揺れを抑える |
 
 ## 規約
 
