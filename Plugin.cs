@@ -181,7 +181,6 @@ namespace CRC3D3.FieldJump
         private enum Phase { Ground, PushOff, Flight, Landing }
         private const float PushTime = 0.07f;
         private const float LandTime = 0.18f;
-        private const float FallStart = 1f;
         private const float AirAcceleration = 9f;
         private const float AirTurnAcceleration = 14f;
         private const float DashAirTurnAcceleration = 22f;
@@ -398,6 +397,8 @@ namespace CRC3D3.FieldJump
                         return;
 
                     BeginFlight(Mathf.Sqrt(2f * gravity * height));
+                    if (chaser != null && chaser.GetMoveSpeed() > chaser.WalkSpeed * 0.02f)
+                        dashLean = 20f;
                     captureStride |= runningJump;
                     elapsed -= PushTime;
                     dt = elapsed;
@@ -472,9 +473,9 @@ namespace CRC3D3.FieldJump
 
             if (InFlight)
             {
-                float drop = takeoffY - transform.position.y - FallStart;
-                fallWeight = Mathf.SmoothStep(0f, 1f, drop / 1.5f);
-                armFallWeight = Mathf.SmoothStep(0f, 1f, drop / 3.5f);
+                float drop = takeoffY - transform.position.y;
+                fallWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f, 2.5f, drop));
+                armFallWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.4f, 6f, drop));
             }
             float blend = phase == Phase.Landing ? Mathf.SmoothStep(1f, 0f, elapsed / 0.12f)
                 : InFlight ? 1f : 0f;

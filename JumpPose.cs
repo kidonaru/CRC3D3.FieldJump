@@ -59,7 +59,7 @@ namespace CRC3D3.FieldJump
 
         internal void Apply(float crouch, float tuck, Transform actor, float fall, float armFall, bool keepTorso)
         {
-            if (hips == null || applied || (crouch == 0f && tuck == 0f && fall == 0f))
+            if (hips == null || applied || (crouch == 0f && tuck == 0f && fall == 0f && armFall == 0f))
                 return;
             position = hips.localPosition;
             hips.position -= Vector3.up * (0.075f * crouch);
@@ -73,11 +73,11 @@ namespace CRC3D3.FieldJump
                 if (tuck > 0f && joint.AirAngle is float target)
                     offset = Mathf.Lerp(offset, Mathf.DeltaAngle(joint.Bone.localEulerAngles.z, target), tuck);
                 joint.Bone.localRotation *= Quaternion.AngleAxis(offset, Vector3.forward);
-                if (fall > 0f && joint.End != null)
+                float weight = joint.IsArm ? armFall : fall;
+                if (weight > 0f && joint.End != null)
                 {
                     var direction = joint.End.position - joint.Bone.position;
                     var align = Quaternion.FromToRotation(direction, actor.rotation * joint.FallDirection);
-                    float weight = joint.IsArm ? armFall : fall;
                     joint.Bone.rotation = Quaternion.Slerp(Quaternion.identity, align, weight) * joint.Bone.rotation;
                 }
             }

@@ -149,10 +149,10 @@ namespace CRC3D3.FieldJump
             var back = leftLeads ? right : left;
             front[0].Apply(player, weight, Mathf.Lerp(36f + 15f * lift, 18f, reach));
             front[1].Apply(player, weight, Mathf.Lerp(-33f + 10f * lift, 2f, reach));
-            front[2].Apply(player, weight, Mathf.Lerp(47f, 83f, reach));
-            back[0].Apply(player, weight, Mathf.Lerp(-17f + 22f * lift, -6f, reach));
-            back[1].Apply(player, weight, Mathf.Lerp(-55f - 13f * lift, -28f, reach));
-            back[2].Apply(player, weight, Mathf.Lerp(18f, 60f, reach));
+            front[2].Apply(player, weight, Mathf.Lerp(35f, 83f, reach));
+            back[0].Apply(player, weight, Mathf.Lerp(-17f - 6f * lift, -6f, reach));
+            back[1].Apply(player, weight, Mathf.Lerp(-45f + 10f * lift, -28f, reach));
+            back[2].Apply(player, weight, Mathf.Lerp(14f, 60f, reach));
             front[3].Apply(player, weight, Mathf.Lerp(-40f + 12f * lift, -14f, reach));
             front[4].Apply(player, weight, Mathf.Lerp(13f + 10f * lift, 31f, reach));
             back[3].Apply(player, weight, Mathf.Lerp(27f - 9f * lift, 8f, reach));
