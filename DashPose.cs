@@ -30,13 +30,19 @@ namespace CRC3D3.FieldJump
                 }
             }
 
-            internal void Apply(Transform player, float weight, float angle = 0f)
+            internal void Apply(Transform player, float weight, float? angle = null)
             {
                 if (joint == null)
                     return;
                 original = joint.localRotation;
-                var target = end == null ? takeoff : Quaternion.AngleAxis(pitch - angle, Vector3.right) * takeoff;
+                var target = end == null || !angle.HasValue ? takeoff : Quaternion.AngleAxis(pitch - angle.Value, Vector3.right) * takeoff;
                 joint.rotation = Quaternion.Slerp(joint.rotation, player.rotation * target, weight);
+            }
+
+            internal void Rotate(Vector3 axis, float degrees)
+            {
+                if (joint != null)
+                    joint.rotation = Quaternion.AngleAxis(degrees, axis) * joint.rotation;
             }
 
             internal void Restore()
@@ -47,6 +53,8 @@ namespace CRC3D3.FieldJump
         }
 
         private readonly Transform hips;
+        internal Transform Spine { get; }
+        private readonly Transform neck;
         private readonly Transform leftKnee;
         private readonly Transform rightKnee;
         private readonly Bone[] torso;
@@ -69,11 +77,13 @@ namespace CRC3D3.FieldJump
                 new Bone(Find(side + "Forearm"), Find(side + "Hand"))
             };
             hips = Find("");
+            Spine = Find(" Spine");
+            neck = Find(" Neck");
             leftKnee = Find(" L Calf");
             rightKnee = Find(" R Calf");
             torso = new[]
             {
-                new Bone(hips), new Bone(Find(" Pelvis")), new Bone(Find(" Spine")),
+                new Bone(hips), new Bone(Find(" Pelvis")), new Bone(Spine),
                 new Bone(Find(" Spine0a")), new Bone(Find(" Spine1")), new Bone(Find(" Spine1a")),
                 new Bone(Find(" L Clavicle")), new Bone(Find(" R Clavicle"))
             };
@@ -92,13 +102,47 @@ namespace CRC3D3.FieldJump
             foreach (var bone in right) bone.Capture(player);
         }
 
-        internal void Apply(Transform player, float weight, float lift, float reach)
+        private bool ApplyTorso(Transform player, float weight)
         {
             if (hips == null || leftKnee == null || rightKnee == null || applied)
-                return;
+                return false;
             original = hips.localPosition;
             hips.localPosition = Vector3.Lerp(original, takeoff, weight);
             foreach (var bone in torso) bone.Apply(player, weight);
+            applied = true;
+            return true;
+        }
+
+        internal void ApplyStanding(Transform player, float weight, float tuck)
+        {
+            if (!ApplyTorso(player, weight))
+                return;
+            foreach (var bone in left) bone.Apply(player, weight);
+            foreach (var bone in right) bone.Apply(player, weight);
+            left[0].Rotate(player.forward, 6f * tuck);
+            right[0].Rotate(player.forward, -6f * tuck);
+            left[3].Rotate(player.forward, 8f * tuck);
+            right[3].Rotate(player.forward, -8f * tuck);
+        }
+
+        private float Pitch(Transform player)
+        {
+            var axis = player.InverseTransformDirection(neck.position - Spine.position);
+            return Mathf.Atan2(axis.z, axis.y) * Mathf.Rad2Deg;
+        }
+
+        internal void Apply(Transform player, float weight, float lift, float reach, float? lean)
+        {
+            bool adjustLean = lean.HasValue && Spine != null && neck != null;
+            float basePitch = adjustLean ? Pitch(player) : 0f;
+            if (!ApplyTorso(player, weight))
+                return;
+
+            if (adjustLean)
+            {
+                float target = Mathf.LerpAngle(basePitch, lean.Value, weight);
+                Spine.rotation = Quaternion.AngleAxis(target - Pitch(player), player.right) * Spine.rotation;
+            }
 
             // 角度は鉛直下向きから進行方向を正とする。前脚と反対側の腕を振り上げる。
             var front = leftLeads ? left : right;
@@ -113,7 +157,6 @@ namespace CRC3D3.FieldJump
             front[4].Apply(player, weight, Mathf.Lerp(13f + 10f * lift, 31f, reach));
             back[3].Apply(player, weight, Mathf.Lerp(27f - 9f * lift, 8f, reach));
             back[4].Apply(player, weight, Mathf.Lerp(98f - 11f * lift, 55f, reach));
-            applied = true;
         }
 
         internal void Restore()

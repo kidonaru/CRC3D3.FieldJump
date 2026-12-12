@@ -188,10 +188,13 @@ namespace CRC3D3.FieldJump
         private const float AirDrag = 0.35f;
         private const float DashAirDrag = 2.3f;
         private Vector3 horizontalVelocity;
+        private float takeoffSpeed;
+        private float? dashLean;
         private BaseMoveController owner;
         private FieldFloor floor;
         private readonly ParkBoundary boundary = new ParkBoundary();
         private bool runningJump;
+        private bool standingJump;
         private bool captureStride;
         private Phase phase;
         private float elapsed;
@@ -272,6 +275,7 @@ namespace CRC3D3.FieldJump
             horizontalVelocity = Vector3.zero;
             lastGround = null;
             runningJump = false;
+            standingJump = false;
             boundary.Restore();
             pose?.Restore();
         }
@@ -342,6 +346,8 @@ namespace CRC3D3.FieldJump
             takeoffY = transform.position.y;
             fallWeight = armFallWeight = 0f;
             speed = launchSpeed = velocity;
+            takeoffSpeed = horizontalVelocity.magnitude;
+            dashLean = null;
         }
 
         internal void Step(BaseMoveController actor, bool pressed, float height)
@@ -371,6 +377,7 @@ namespace CRC3D3.FieldJump
                     BeginFlight(0f);
                     elapsed = 0f;
                     runningJump = false;
+                    standingJump = false;
                 }
                 else
                 {
@@ -381,6 +388,9 @@ namespace CRC3D3.FieldJump
                     if (phase == Phase.Ground && (pressed || (chaser != null && NeedsJump(chaser, height))))
                     {
                         runningJump = chaser != null || (actor is PlayerMoveController player && player.IsDush && player.IsMove);
+                        standingJump = chaser == null && !actor.IsMove;
+                        captureStride = standingJump;
+                        fallWeight = armFallWeight = 0f;
                         phase = Phase.PushOff;
                         elapsed = 0f;
                     }
@@ -388,7 +398,7 @@ namespace CRC3D3.FieldJump
                         return;
 
                     BeginFlight(Mathf.Sqrt(2f * gravity * height));
-                    captureStride = runningJump;
+                    captureStride |= runningJump;
                     elapsed -= PushTime;
                     dt = elapsed;
                 }
@@ -470,25 +480,30 @@ namespace CRC3D3.FieldJump
                 : InFlight ? 1f : 0f;
             float crouch = 0f;
             float tuck = 0f;
+            if (captureStride)
+            {
+                pose.Dash.Capture(transform);
+                captureStride = false;
+            }
             if (runningJump)
             {
                 if (phase == Phase.PushOff)
                     crouch = 0.25f * Mathf.SmoothStep(0f, 1f, elapsed / PushTime);
                 else if (phase == Phase.Landing)
                 {
-                    pose.Dash.Apply(transform, Mathf.SmoothStep(1f, 0f, elapsed / 0.13f), 1f, 1f);
+                    pose.Dash.Apply(transform, Mathf.SmoothStep(1f, 0f, elapsed / 0.13f), 1f, 1f, dashLean);
                     crouch = Mathf.Lerp(0.32f, 1f, fallWeight) * Mathf.Sin(Mathf.PI * elapsed / LandTime);
                 }
                 else
                 {
-                    if (captureStride)
+                    if (actor is PlayerMoveController)
                     {
-                        pose.Dash.Capture(transform);
-                        captureStride = false;
+                        float ratio = horizontalVelocity.magnitude / Mathf.Max(takeoffSpeed, 0.1f);
+                        dashLean = Mathf.SmoothStep(-7f, 15f, Mathf.InverseLerp(0.4f, 1f, ratio));
                     }
                     pose.Dash.Apply(transform, Mathf.SmoothStep(0f, 1f, elapsed / 0.15f),
                         Mathf.SmoothStep(0f, 1f, elapsed / 0.35f),
-                        Mathf.SmoothStep(0f, 1f, -speed / launchSpeed));
+                        Mathf.SmoothStep(0f, 1f, -speed / launchSpeed), dashLean);
                 }
             }
             else if (phase == Phase.PushOff)
@@ -507,7 +522,14 @@ namespace CRC3D3.FieldJump
             }
             else
                 crouch = Mathf.Sin(Mathf.PI * elapsed / LandTime);
-            pose.Apply(crouch, tuck, transform, fallWeight * blend, armFallWeight * blend);
+            if (standingJump)
+            {
+                pose.Dash.ApplyStanding(transform, phase == Phase.Landing ? blend : 1f, tuck);
+                crouch *= Mathf.Lerp(0.45f, 1f, fallWeight);
+                tuck = 0f;
+            }
+            pose.Apply(crouch, tuck, transform, fallWeight * blend, armFallWeight * blend,
+                runningJump && dashLean.HasValue && phase == Phase.Landing);
         }
     }
 }

@@ -42,7 +42,7 @@ namespace CRC3D3.FieldJump
             hips = Find("");
             joints = new[]
             {
-                new Joint(Find(" Spine"), -12f),
+                new Joint(Dash.Spine, -12f),
                 new Joint(Find(" L Thigh"), -22f, -60f, Find(" L Calf"), new Vector3(-0.13f, -1f, 0.55f)),
                 new Joint(Find(" R Thigh"), -22f, -10f, Find(" R Calf"), new Vector3(0.15f, -1f, 0.12f)),
                 new Joint(Find(" L Calf"), 44f, 81f, Find(" L Foot"), new Vector3(0f, -1f, -0.22f)),
@@ -57,7 +57,7 @@ namespace CRC3D3.FieldJump
             rotations = new Quaternion[joints.Length];
         }
 
-        internal void Apply(float crouch, float tuck, Transform actor, float fall, float armFall)
+        internal void Apply(float crouch, float tuck, Transform actor, float fall, float armFall, bool keepTorso)
         {
             if (hips == null || applied || (crouch == 0f && tuck == 0f && fall == 0f))
                 return;
@@ -69,7 +69,7 @@ namespace CRC3D3.FieldJump
                 if (joint.Bone == null)
                     continue;
                 rotations[i] = joint.Bone.localRotation;
-                float offset = joint.Crouch * crouch;
+                float offset = keepTorso && joint.Bone == Dash.Spine ? 0f : joint.Crouch * crouch;
                 if (tuck > 0f && joint.AirAngle is float target)
                     offset = Mathf.Lerp(offset, Mathf.DeltaAngle(joint.Bone.localEulerAngles.z, target), tuck);
                 joint.Bone.localRotation *= Quaternion.AngleAxis(offset, Vector3.forward);
