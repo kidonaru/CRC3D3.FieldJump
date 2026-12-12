@@ -1,17 +1,28 @@
 # CRC3D3.FieldJump
 
-CRC 3D 3 のフィールドで、主人公がジャンプして段差や障害物を越えられるようになる BepInEx プラグインです。
+CRC 3D 3 のフィールドで、ジャンプして段差や障害物を越えられるようにする BepInEx プラグインです。
 
-- `Space` でジャンプします。ダッシュ中に踏み切ると、より遠くまで跳べます。
-- 空中で方向を変えられます。移動キーを離しても勢いが残り、着地後に少し進んで止まります。
-- 同行中のメイドも段差を自動で跳び越えます。主人公から一定の距離まで離れると、近くにワープします。
+- `Space` でジャンプする。ダッシュ中はより遠くまで跳べる
+- 空中でも進行方向を変えられる。移動キーを離すと徐々に減速し、着地後も少しだけ勢いが残る
+- 高い場所から落ちると、主人公と同行メイドが腕を広げ、着地時に膝を曲げる
+- 同行メイドは主人公の近くを歩き、ダッシュすると走ってついてくる。段差は自動で跳び越え、離れすぎると主人公の近くにワープする
+- ダッシュ中とジャンプ中はスカートの揺れを抑える
 
 ## 導入と使い方
 
-- [配布用 zip をダウンロード](https://github.com/kidonaru/CRC3D3.FieldJump/releases/latest)
-- [BepInEx の導入](https://kidonaru.github.io/CRC3D3.Docs/guide/bepinex)
+- [FieldJump のダウンロード](https://github.com/kidonaru/CRC3D3.FieldJump/releases/latest)
+- [BepInEx の導入](https://kidonaru.github.io/CRC3D3.Docs/guide/bepinex)（はじめて MOD を入れるときはここから）
 
-配布用 zip を展開し、`BepInEx` フォルダをゲームフォルダにコピーします。初回起動後に設定を変える場合は、ゲームを終了してから `BepInEx\config\CRC3D3.FieldJump.cfg` を編集してください。
+zip の中身をゲームフォルダ（`CRC 3D 3.exe` のあるフォルダ）へそのまま展開してください。
+
+初回起動後にゲームを終了し、`BepInEx\config\CRC3D3.FieldJump.cfg` を編集すると設定を変えられます。
+
+| 設定 | 既定値 | 内容 |
+|---|---|---|
+| `[Input] Jump` | `Space` | ジャンプに使うキー |
+| `[Jump] Height` | `1.8` | ジャンプの高さ（0.2～4 m） |
+| `[Follow] WarpDistance` | `20` | 同行メイドがワープする距離（3～100 m） |
+| `[Motion] ReduceSkirtSway` | `true` | ダッシュ中とジャンプ中のスカートの揺れを抑える |
 
 ## 規約
 
@@ -25,31 +36,18 @@ CRC 3D 3 のフィールドで、主人公がジャンプして段差や障害�
 
 ## 開発
 
-ゲーム本体と BepInEx の DLL を参照します。PowerShell で `GAME_DIR` に `CRC 3D 3.exe` のあるフォルダを指定し、.NET SDK でビルドします。
-
-```powershell
-$env:GAME_DIR = 'D:\CRC 3D 3'
-dotnet build -c Release
-```
-
-ゲームに反映するには、ゲームを終了してから `dotnet build -c Release -p:Deploy=true` を実行します。
+- ビルドは `dotnet build -p:GameDir="D:\CRC 3D 3"`。ゲーム本体の DLL を参照するので、`GameDir` か環境変数 `GAME_DIR` が要る
+- ゲームを終了してから `dotnet build -p:GameDir="D:\CRC 3D 3" -p:Deploy=true` を実行すると、DLL を `BepInEx\plugins\CRC3D3.FieldJump\` へコピーする
 
 ## リリース
 
-GitHub CLI で `gh auth login` を済ませます。ゲームフォルダは環境変数 `GAME_DIR` か、リポジトリ直下の `.env` に `GAME_DIR=D:\CRC 3D 3` と指定します。環境変数が優先されます。
+GitHub CLI で `gh auth login` を済ませ、環境変数 `GAME_DIR` かリポジトリ直下の `.env` にゲームフォルダを指定する。環境変数が優先される。
 
-1. `.\bump-version.bat patch` でバージョンを上げます。更新内容に応じて `minor` または `major` も指定できます。
-2. このファイルの変更履歴に追加された `TODO` を書き換え、変更をコミットして push します。
-3. `.\release.bat` で `output\` に配布用 zip を作成し、README と DLL の配置を確認します。
-4. `.\deploy.bat -DryRun` で公開先とリリースノートを確認します。
-5. `.\deploy.bat` で zip を再作成し、GitHub Releases に公開します。
+1. `bump-version.bat patch` でバージョンを上げ、README の変更履歴に追加された `TODO` を書き換えてコミット・push する
+2. `release.bat` で `output\` に配布用 zip を作り、中身を確かめる
+3. `deploy.bat -DryRun` で公開前チェックとリリースノートを確かめ、`deploy.bat` で GitHub Releases に公開する
 
 ## 変更履歴
 
-### 2026/12/12 v0.7.0
-- 初回リリースです。
-- フィールドで `Space` を押すと、段差や障害物を跳び越えられます。ダッシュ中はより遠くまで跳べます。
-- 空中でも進行方向を変えられます。移動キーを離すと徐々に減速し、着地後も少しだけ勢いが残ります。
-- 高い場所から落ちると、主人公と同行メイドが腕を広げ、着地時に膝を曲げます。
-- 同行メイドは主人公の近くを追従し、段差を自動で跳び越えます。初期設定では 20 m 以上離れると主人公の近くにワープします。
-- ダッシュ中とジャンプ中はスカートの揺れを抑えます。無効にするには `[Motion]` の `ReduceSkirtSway` を `false` にしてください。
+### v0.7.0
+- 初回リリース
