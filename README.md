@@ -1,9 +1,9 @@
 # CRC3D3.FieldJump
 
-CRC 3D 3 のフィールドで、ジャンプして段差や障害物を越えられるようにする BepInEx プラグインです。
+CRC 3D 3 のフィールドで段差や障害物を跳び越えられるようにする BepInEx プラグインです。
 
 - `Space` でジャンプする。ダッシュ中はより遠くまで跳べる
-- 同行メイドは段差を自動で跳び越え、主人公から離れすぎると近くにワープする
+- 同行メイドは段差を自動で跳び越える。距離が開きすぎると主人公の近くにワープする
 - ダッシュ中とジャンプ中はスカートの揺れを抑える
 
 ## 導入と使い方
@@ -25,16 +25,16 @@ CRC 3D 3 のフィールドで、ジャンプして段差や障害物を越え�
 
 ## 開発
 
-- ビルドは `dotnet build -p:GameDir="D:\CRC 3D 3"`。ゲーム本体の DLL を参照するので、`GameDir` か環境変数 `GAME_DIR` が要る
-- ゲームを終了してから `dotnet build -p:GameDir="D:\CRC 3D 3" -p:Deploy=true` を実行すると、DLL を `BepInEx\plugins\CRC3D3.FieldJump\` へコピーする
+- `dotnet build -p:GameDir="D:\CRC 3D 3"` でビルドする。ゲーム本体の DLL を参照するため、`GameDir` または環境変数 `GAME_DIR` でゲームフォルダを指定する
+- ゲームを終了してから `dotnet build -p:GameDir="D:\CRC 3D 3" -p:Deploy=true` を実行すると、DLL が `BepInEx\plugins\CRC3D3.FieldJump\` にコピーされる
 
 ## リリース
 
-GitHub CLI で `gh auth login` を済ませ、環境変数 `GAME_DIR` かリポジトリ直下の `.env` にゲームフォルダを指定する。環境変数が優先される。
+`gh auth login` で GitHub CLI にログインする。ゲームフォルダは環境変数 `GAME_DIR` またはリポジトリ直下の `.env` で指定する。両方に設定した場合は環境変数が優先される。
 
 1. `bump-version.bat patch` でバージョンを上げ、README の変更履歴に追加された `TODO` を書き換えてコミット・push する
 2. `release.bat` で `output\` に配布用 zip を作り、中身を確かめる
-3. `deploy.bat -DryRun` で公開前チェックとリリースノートを確かめ、`deploy.bat` で GitHub Releases に公開する
+3. `deploy.bat -DryRun` で公開前のチェック結果とリリースノートを確認し、`deploy.bat` で GitHub Releases に公開する
 
 ## 変更履歴
 
