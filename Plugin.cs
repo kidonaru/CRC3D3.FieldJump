@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace CRC3D3.FieldJump
 {
-    [BepInPlugin("CRC3D3.FieldJump", "CRC3D3.FieldJump", "0.6.2")]
+    [BepInPlugin("CRC3D3.FieldJump", "CRC3D3.FieldJump", "0.6.3")]
     [HarmonyPatch(typeof(BaseMoveController))]
     public sealed class Plugin : BaseUnityPlugin
     {

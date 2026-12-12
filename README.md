@@ -9,8 +9,9 @@ CRC 3D 3 のフィールドで、主人公がジャンプして段差や障害�
 ## 導入と使い方
 
 - [配布用 zip をダウンロード](https://github.com/kidonaru/CRC3D3.FieldJump/releases/latest)
-- [FieldJump の導入・操作・設定](https://kidonaru.github.io/CRC3D3.Docs/plugins/field-jump)
 - [BepInEx の導入](https://kidonaru.github.io/CRC3D3.Docs/guide/bepinex)
+
+配布用 zip を展開し、`BepInEx` フォルダをゲームフォルダにコピーします。初回起動後に設定を変える場合は、ゲームを終了してから `BepInEx\config\CRC3D3.FieldJump.cfg` を編集してください。
 
 ## 規約
 
@@ -44,6 +45,15 @@ GitHub CLI で `gh auth login` を済ませます。ゲームフォルダは環�
 5. `.\deploy.bat` で zip を再作成し、GitHub Releases に公開します。
 
 ## 変更履歴
+
+### 2026/12/12 v0.6.3
+- **設定ファイル名を `CRC3D3.FieldJump.cfg` に変更しました。** 旧ファイル `jp.kidonaru.crc3d3.fieldjump.cfg` の設定は自動で引き継がれません。
+- 同行メイドが歩き出しや再ダッシュに素早く反応し、遅れたときも速度を調整しながら追いつくようにしました。
+- 同行メイドがワープする距離（`WarpDistance`）の初期値を 10 m から 20 m に変更しました。
+- ダッシュジャンプ中の姿勢と方向転換を調整し、移動キーを離すと減速するようにしました。
+- 高い場所から落ちると、主人公と同行メイドが徐々に腕を広げ、着地時に膝を曲げるようにしました。
+- ダッシュ中とジャンプ中にスカートの揺れを抑える設定を追加しました。初期設定はオンです。無効にするには `[Motion]` の `ReduceSkirtSway` を `false` にします。
+- 公園の噴水横にある見えない壁を通れるようにしました。
 
 ### 2026/12/12 v0.6.2
 - 初回リリースです。フィールドでジャンプして段差や障害物を越えられます。
