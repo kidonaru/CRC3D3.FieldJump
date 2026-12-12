@@ -17,6 +17,9 @@ namespace CRC3D3.FieldJump
         private static ConfigEntry<bool> adjustFollow;
         private static ConfigEntry<float> warpDistance;
         private static ConfigEntry<bool> reduceSkirtSway;
+        private static ConfigEntry<bool> avoidWalls;
+
+        internal static bool AvoidWalls => avoidWalls.Value;
 
         private void Awake()
         {
@@ -29,7 +32,10 @@ namespace CRC3D3.FieldJump
                 "同行メイドの動き出しを早め、主人公との距離に合わせて追従速度を調整する（自動ジャンプとワープには影響しません）");
             warpDistance = Config.Bind("Follow", "WarpDistance", 20f, new ConfigDescription(
                 "同行メイドがプレイヤーの近くにワープする距離（m）", new AcceptableValueRange<float>(3f, 100f)));
+            avoidWalls = Config.Bind("Camera", "AvoidWalls", true,
+                "フィールドの三人称視点で壁が主人公を遮るとカメラを近づける");
             Harmony.CreateAndPatchAll(typeof(Plugin));
+            Harmony.CreateAndPatchAll(typeof(FieldCamera));
         }
 
         [HarmonyPrefix, HarmonyPatch("SetFootGround")]
