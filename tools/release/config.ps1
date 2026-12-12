@@ -7,4 +7,3 @@ $VersionFiles = @(
 )
 $RootFiles = @('README.md')
 $RequiredPaths = @()
-$DocsUrl = 'https://kidonaru.github.io/CRC3D3.Docs/plugins/field-jump'
