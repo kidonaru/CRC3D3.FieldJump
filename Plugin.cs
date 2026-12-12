@@ -1,0 +1,386 @@
+using BepInEx;
+using BepInEx.Configuration;
+using CrcMove;
+using CrcMove.Controller;
+using HarmonyLib;
+using UnityEngine;
+
+namespace CRC3D3.FieldJump
+{
+    [BepInPlugin("jp.kidonaru.crc3d3.fieldjump", "CRC3D3.FieldJump", "0.6.2")]
+    [HarmonyPatch(typeof(BaseMoveController))]
+    public sealed class Plugin : BaseUnityPlugin
+    {
+        private static ConfigEntry<KeyCode> jumpKey;
+        private static ConfigEntry<float> height;
+        private static ConfigEntry<float> warpDistance;
+
+        private void Awake()
+        {
+            jumpKey = Config.Bind("Input", "Jump", KeyCode.Space, "フィールドでジャンプするキー");
+            height = Config.Bind("Jump", "Height", 1.8f, new ConfigDescription(
+                "ジャンプの高さ（m）", new AcceptableValueRange<float>(0.2f, 4f)));
+            warpDistance = Config.Bind("Follow", "WarpDistance", 10f, new ConfigDescription(
+                "同行メイドがプレイヤーの近くにワープする距離（m）", new AcceptableValueRange<float>(3f, 100f)));
+            Harmony.CreateAndPatchAll(typeof(Plugin));
+        }
+
+        [HarmonyPrefix, HarmonyPatch("SetFootGround")]
+        private static bool UpdateGround(BaseMoveController __instance)
+        {
+            var actor = __instance;
+            var chaser = actor as ChaserMoveController;
+            if (!(actor is PlayerMoveController) && chaser == null)
+                return true;
+
+            var player = chaser != null ? chaser.Target : (PlayerMoveController)actor;
+            actor.TryGetComponent<Jump>(out var jump);
+            var state = actor.CurrentMoveState;
+            if (player == null || !actor.CharacterController.enabled || actor.IsHoldingNow ||
+                (state != BaseMoveController.MoveState.Idle && !(chaser != null && state == BaseMoveController.MoveState.Chase)) ||
+                actor.InElevator || player.inElevatorNow || MovingWalkway.IsRiding(actor.CharacterController))
+            {
+                jump?.ResetMotion();
+                return true;
+            }
+
+            bool canMove = player.inputEnabled && !player.IsInputLocked && !player.IsMoveSuppressed &&
+                player.playerInput.currentMode == PlayerInput.Mode.Move && !player.IsStartEvent &&
+                !actor.AnimationManager.IsPlayingClip;
+            if (!canMove && (jump == null || !jump.InFlight))
+            {
+                jump?.ResetMotion();
+                return true;
+            }
+
+            if (jump == null)
+                jump = actor.gameObject.AddComponent<Jump>();
+            if (Time.deltaTime > 0f)
+            {
+                if (canMove && chaser != null && state == BaseMoveController.MoveState.Chase &&
+                    Vector3.Distance(player.transform.position, actor.transform.position) >= warpDistance.Value &&
+                    player.TryGetComponent<Jump>(out var leader) && leader.TryBringNear(chaser))
+                    return false;
+
+                bool pressed = chaser == null && canMove && Scourt.Utility.InputUtility.GetKeyDown(jumpKey.Value);
+                jump.Step(actor, pressed, height.Value);
+            }
+            return false;
+        }
+
+        [HarmonyPostfix, HarmonyPatch("CalculateMoveVector")]
+        private static void ApplyMomentum(BaseMoveController __instance, ref Vector3 __result)
+        {
+            if (__instance is PlayerMoveController player && player.CurrentMoveState == BaseMoveController.MoveState.Idle &&
+                !player.IsHoldingNow && player.TryGetComponent<Jump>(out var jump))
+                __result = jump.HorizontalMove(player, __result);
+        }
+
+        // 本体の追従距離には高低差が含まれ、空中では目標の真上でも加速する。
+        [HarmonyPrefix, HarmonyPatch("CalculateMoveVector")]
+        private static void SlowApproach(BaseMoveController __instance, ref float ___m_ForwardSpeed)
+        {
+            if (!(__instance is ChaserMoveController chaser) || chaser.Target == null ||
+                !chaser.TryGetComponent<Jump>(out var jump) || !jump.InFlight)
+                return;
+
+            var delta = chaser.Target.transform.position - chaser.transform.position;
+            float distance = Vector3.ProjectOnPlane(delta, Vector3.up).magnitude;
+            float spacing = chaser.CharacterController.radius + chaser.Target.CharacterController.radius;
+            float limit = Mathf.Max(0f, distance - spacing) / 0.15f;
+            ___m_ForwardSpeed = Mathf.Min(___m_ForwardSpeed, limit);
+        }
+
+        [HarmonyPostfix, HarmonyPatch(nameof(BaseMoveController.SetPos), typeof(Vector3))]
+        private static void CancelOnWarp(BaseMoveController __instance)
+        {
+            if ((__instance is PlayerMoveController || __instance is ChaserMoveController) &&
+                __instance.TryGetComponent<Jump>(out var jump))
+            {
+                jump.ResetMotion();
+                Physics.SyncTransforms();
+            }
+        }
+    }
+
+    internal sealed class Jump : MonoBehaviour
+    {
+        private enum Phase { Ground, PushOff, Flight, Landing }
+        private const float PushTime = 0.07f;
+        private const float LandTime = 0.18f;
+        private const float AirAcceleration = 9f;
+        private const float AirTurnAcceleration = 14f;
+        private const float AirDrag = 0.35f;
+        private Vector3 horizontalVelocity;
+        private BaseMoveController owner;
+        private FieldFloor floor;
+        private readonly ParkBoundary boundary = new ParkBoundary();
+        private bool runningJump;
+        private bool captureStride;
+        private Phase phase;
+        private float elapsed;
+        private float speed;
+        private float launchSpeed;
+        private Vector3? lastGround;
+        private JumpPose pose;
+
+        internal bool InFlight => phase == Phase.Flight;
+
+        internal Vector3 HorizontalMove(PlayerMoveController player, Vector3 movement)
+        {
+            if (phase == Phase.Ground)
+            {
+                horizontalVelocity = player.IsMove ? Vector3.ProjectOnPlane(movement, Vector3.up) : Vector3.zero;
+                return movement;
+            }
+
+            if (phase == Phase.Landing)
+            {
+                float remaining = 1f - Mathf.Clamp01(Time.deltaTime / (LandTime - elapsed));
+                var target = player.IsMove ? movement : Vector3.zero;
+                horizontalVelocity = Vector3.Lerp(target, horizontalVelocity, remaining * remaining);
+            }
+            else if (player.IsMove)
+            {
+                float alignment = horizontalVelocity == Vector3.zero ? 1f :
+                    Vector3.Dot(horizontalVelocity.normalized, movement.normalized);
+                float acceleration = Mathf.Lerp(AirTurnAcceleration, AirAcceleration, alignment);
+                horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, movement, acceleration * Time.deltaTime);
+            }
+            else
+                horizontalVelocity *= Mathf.Exp(-AirDrag * Time.deltaTime);
+            return horizontalVelocity;
+        }
+
+        internal void ResetMotion()
+        {
+            phase = Phase.Ground;
+            horizontalVelocity = Vector3.zero;
+            lastGround = null;
+            runningJump = false;
+            boundary.Restore();
+            pose?.Restore();
+        }
+
+        internal bool TryBringNear(ChaserMoveController chaser)
+        {
+            if (!lastGround.HasValue || phase == Phase.Flight || phase == Phase.PushOff)
+                return false;
+
+            var controller = chaser.CharacterController;
+            var feet = transform.position;
+            float radius = controller.radius;
+            float spacing = owner.CharacterController.radius + radius + 0.3f;
+            for (int i = 0; i < 8; i++)
+            {
+                var offset = Quaternion.AngleAxis(i * 45f, Vector3.up) * -transform.forward * spacing;
+                var target = feet + offset;
+                if (!floor.Find(target, 0.35f, 0.25f, out float ground))
+                    continue;
+
+                target.y = ground;
+                var waist = Vector3.up * controller.center.y;
+                var bottom = target + Vector3.up * (radius + controller.skinWidth);
+                var top = target + Vector3.up * (controller.height - radius);
+                if (Physics.Linecast(feet + waist, target + waist, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore) ||
+                    Physics.CheckCapsule(bottom, top, radius, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+                    continue;
+
+                chaser.SetFollowNavmeshAgent(false);
+                chaser.StopMovementImmediately();
+                chaser.SetPosAsMovement(target);
+                chaser.SetRotation(transform.rotation);
+                return true;
+            }
+            return false;
+        }
+
+        private bool NeedsJump(ChaserMoveController chaser, float height)
+        {
+            if (chaser.CurrentMoveState != BaseMoveController.MoveState.Chase || !chaser.IsMove)
+                return false;
+
+            var controller = chaser.CharacterController;
+            var feet = transform.position;
+            var toTarget = Vector3.ProjectOnPlane(chaser.Target.transform.position - feet, Vector3.up);
+            var direction = toTarget.normalized;
+            var origin = feet + Vector3.up * controller.stepOffset;
+            float reach = Mathf.Min(controller.radius + 0.65f, toTarget.magnitude);
+            if (!Physics.Raycast(origin, direction, out var hit, reach, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore) ||
+                hit.normal.y > 0.3f)
+                return false;
+
+            var apex = feet + Vector3.up * height;
+            if (hit.collider is BoxCollider wall && ParkBoundary.CanCross(wall, controller, floor, apex))
+                return true;
+
+            if (height <= controller.stepOffset)
+                return false;
+            var above = apex + direction * (hit.distance + 0.05f);
+            return Physics.Raycast(above, Vector3.down, out var ledge, height - controller.stepOffset,
+                       FieldFloor.GroundMask, QueryTriggerInteraction.Ignore) &&
+                   ledge.collider == hit.collider && ledge.normal.y > 0.5f;
+        }
+
+        internal void Step(BaseMoveController actor, bool pressed, float height)
+        {
+            owner = actor;
+            var chaser = actor as ChaserMoveController;
+            if (chaser != null)
+            {
+                if (!chaser.Target.TryGetComponent<Jump>(out var leader) || leader.floor == null)
+                    return;
+                if (floor?.Geometry != leader.floor.Geometry)
+                    floor = new FieldFloor(leader.floor.Geometry);
+            }
+            else
+                floor ??= new FieldFloor(new FieldGeometry());
+
+            float dt = Time.deltaTime;
+            float gravity = actor.gravity;
+            // 本体は移動入力がないフレームに水平移動を省略する。
+            if (chaser == null && phase != Phase.Ground && !actor.IsMove && !actor.IsSetMovePoint)
+                actor.MoveCharacterController(horizontalVelocity * dt);
+            elapsed += dt;
+            if (!InFlight)
+            {
+                if (!floor.Find(transform.position, 0.35f, 0.25f, out float ground))
+                {
+                    phase = Phase.Flight;
+                    elapsed = speed = launchSpeed = 0f;
+                    runningJump = false;
+                }
+                else
+                {
+                    Snap(actor, ground);
+                    lastGround = transform.position;
+                    if (phase == Phase.Landing && elapsed >= LandTime)
+                        phase = Phase.Ground;
+                    if (phase == Phase.Ground && (pressed || (chaser != null && NeedsJump(chaser, height))))
+                    {
+                        runningJump = chaser != null || (actor is PlayerMoveController player && player.IsDush && player.IsMove);
+                        phase = Phase.PushOff;
+                        elapsed = 0f;
+                    }
+                    if (phase != Phase.PushOff || elapsed < PushTime)
+                        return;
+
+                    phase = Phase.Flight;
+                    captureStride = runningJump;
+                    speed = launchSpeed = Mathf.Sqrt(2f * gravity * height);
+                    elapsed -= PushTime;
+                    dt = elapsed;
+                }
+            }
+
+            float nextSpeed = Mathf.Max(speed - gravity * dt, -25f);
+            float rise = (speed + nextSpeed) * 0.5f * dt;
+            speed = nextSpeed;
+            float landingY = 0f;
+            bool contact = rise < 0f && floor.Find(transform.position, 0.05f, -rise, out landingY);
+            if (contact)
+                rise = landingY - transform.position.y;
+
+            var controller = actor.CharacterController;
+            if (Mathf.Abs(rise) >= controller.minMoveDistance)
+            {
+                actor.MoveCharacterController(Vector3.up * rise);
+                if (rise > 0f && (controller.collisionFlags & CollisionFlags.Above) != 0)
+                    speed = 0f;
+                contact |= rise < 0f && (controller.collisionFlags & CollisionFlags.Below) != 0;
+            }
+            if (contact)
+            {
+                if (floor.Find(transform.position, 0.1f, controller.skinWidth + 0.05f, out float ground))
+                    Snap(actor, ground);
+                boundary.Restore();
+                phase = Phase.Landing;
+                elapsed = 0f;
+            }
+            else if (transform.position.y < (lastGround ?? actor.InitPos).y - 80f ||
+                     (transform.position.y <= floor.LowerLimit && (lastGround ?? actor.InitPos).y > floor.LowerLimit))
+            {
+                actor.SetPos(lastGround ?? actor.InitPos);
+            }
+            else if (launchSpeed > 0f)
+                boundary.AllowCrossing(controller, floor);
+        }
+
+        private static void Snap(BaseMoveController actor, float y)
+        {
+            var delta = Vector3.up * (y - actor.transform.position.y);
+            if (Mathf.Abs(delta.y) < 0.0001f)
+                return;
+            actor.transform.position += delta;
+            actor.maid.body0.AddMoveControllerDelta(delta);
+        }
+
+        private void Update() => pose?.Restore();
+
+        private void OnDisable()
+        {
+            ResetMotion();
+            if (owner is PlayerMoveController)
+                floor?.Geometry.Clear();
+            floor = null;
+        }
+
+        private void LateUpdate()
+        {
+            if (phase == Phase.Ground)
+                return;
+            var actor = owner;
+            if (actor == null || !actor.isActiveAndEnabled ||
+                actor.maid == null || actor.maid.body0 == null || actor.maid.body0.m_trBones == null)
+            {
+                ResetMotion();
+                return;
+            }
+            if (pose == null || pose.Root != actor.maid.body0.m_trBones)
+                pose = new JumpPose(actor.maid.body0.m_trBones);
+
+            if (runningJump)
+            {
+                if (phase == Phase.PushOff)
+                    pose.Apply(0.25f * Mathf.SmoothStep(0f, 1f, elapsed / PushTime), 0f);
+                else if (phase == Phase.Landing)
+                {
+                    pose.Dash.Apply(transform, Mathf.SmoothStep(1f, 0f, elapsed / 0.13f), 1f, 1f);
+                    pose.Apply(0.32f * Mathf.Sin(Mathf.PI * elapsed / LandTime), 0f);
+                }
+                else
+                {
+                    if (captureStride)
+                    {
+                        pose.Dash.Capture(transform);
+                        captureStride = false;
+                    }
+                    pose.Dash.Apply(transform, Mathf.SmoothStep(0f, 1f, elapsed / 0.15f),
+                        Mathf.SmoothStep(0f, 1f, elapsed / 0.35f),
+                        Mathf.SmoothStep(0f, 1f, -speed / launchSpeed));
+                }
+                return;
+            }
+
+            float crouch = 0f;
+            float tuck = 0f;
+            if (phase == Phase.PushOff)
+                crouch = Mathf.SmoothStep(0f, 1f, elapsed / PushTime);
+            else if (phase == Phase.Flight)
+            {
+                if (launchSpeed > 0f)
+                    crouch = Mathf.Clamp01(1f - elapsed / 0.08f);
+                tuck = Mathf.SmoothStep(0f, 1f, elapsed / 0.2f);
+                if (speed < 0f)
+                {
+                    tuck *= launchSpeed > 0f ? Mathf.Lerp(1f, 0.5f, -speed / launchSpeed) : 0.5f;
+                    if (floor.Find(transform.position, 0f, 1.1f, out float ground))
+                        tuck *= Mathf.SmoothStep(0f, 1f, (transform.position.y - ground) / 1.1f);
+                }
+            }
+            else
+                crouch = Mathf.Sin(Mathf.PI * elapsed / LandTime);
+            pose.Apply(crouch, tuck);
+        }
+    }
+}
