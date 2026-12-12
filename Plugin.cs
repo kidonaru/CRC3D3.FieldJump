@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace CRC3D3.FieldJump
 {
-    [BepInPlugin("jp.kidonaru.crc3d3.fieldjump", "CRC3D3.FieldJump", "0.6.2")]
+    [BepInPlugin("CRC3D3.FieldJump", "CRC3D3.FieldJump", "0.6.2")]
     [HarmonyPatch(typeof(BaseMoveController))]
     public sealed class Plugin : BaseUnityPlugin
     {
@@ -24,7 +24,7 @@ namespace CRC3D3.FieldJump
                 "ジャンプ中とダッシュ中に主人公と同行メイドのスカートの揺れを抑える");
             height = Config.Bind("Jump", "Height", 1.8f, new ConfigDescription(
                 "ジャンプの高さ（m）", new AcceptableValueRange<float>(0.2f, 4f)));
-            warpDistance = Config.Bind("Follow", "WarpDistance", 10f, new ConfigDescription(
+            warpDistance = Config.Bind("Follow", "WarpDistance", 20f, new ConfigDescription(
                 "同行メイドがプレイヤーの近くにワープする距離（m）", new AcceptableValueRange<float>(3f, 100f)));
             Harmony.CreateAndPatchAll(typeof(Plugin));
         }
@@ -81,18 +81,81 @@ namespace CRC3D3.FieldJump
                 __result = jump.HorizontalMove(player, __result);
         }
 
-        // 本体の追従距離には高低差が含まれ、空中では目標の真上でも加速する。
-        [HarmonyPrefix, HarmonyPatch("CalculateMoveVector")]
-        private static void SlowApproach(BaseMoveController __instance, ref float ___m_ForwardSpeed)
+        // 追従開始、停止、経路の到着判定を同じフレームだけ揃える。
+        [HarmonyPrefix, HarmonyPatch("Update")]
+        private static void StartFollowing(BaseMoveController __instance, ref float ___m_ChaseStartDistance,
+            ref float ___m_ChaseStopDistance, ref float ___m_NearCharaDistance,
+            out (float start, float stop, float near) __state)
         {
-            if (!(__instance is ChaserMoveController chaser) || chaser.Target == null ||
-                !chaser.TryGetComponent<Jump>(out var jump) || !jump.InFlight)
+            __state = default;
+            if (!(__instance is ChaserMoveController chaser) || chaser.Target == null || chaser.IsHoldingNow ||
+                (chaser.CurrentMoveState != BaseMoveController.MoveState.Idle &&
+                 chaser.CurrentMoveState != BaseMoveController.MoveState.Chase))
                 return;
 
-            var delta = chaser.Target.transform.position - chaser.transform.position;
+            var player = chaser.Target;
+            var delta = player.transform.position - chaser.transform.position;
+            if (!player.IsMove || !player.inputEnabled || delta.sqrMagnitude > ___m_ChaseStartDistance * ___m_ChaseStartDistance ||
+                Vector3.Dot(player.transform.forward, delta) <= 0f)
+                return;
+
+            __state = (___m_ChaseStartDistance, ___m_ChaseStopDistance, ___m_NearCharaDistance);
+            float spacing = chaser.CharacterController.radius + player.CharacterController.radius;
+            ___m_ChaseStartDistance = spacing + 0.05f;
+            ___m_ChaseStopDistance = ___m_NearCharaDistance = spacing;
+        }
+
+        [HarmonyPostfix, HarmonyPatch("Update")]
+        private static void RestoreFollowDistances(ref float ___m_ChaseStartDistance, ref float ___m_ChaseStopDistance,
+            ref float ___m_NearCharaDistance, (float start, float stop, float near) __state)
+        {
+            if (__state.start > 0f)
+                (___m_ChaseStartDistance, ___m_ChaseStopDistance, ___m_NearCharaDistance) = __state;
+        }
+
+        [HarmonyPostfix, HarmonyPatch("CalculateTargetSpeed")]
+        private static void AdjustFollowSpeed(BaseMoveController __instance, ref float __result)
+        {
+            if (!(__instance is ChaserMoveController chaser) || chaser.Target == null ||
+                chaser.CurrentMoveState != BaseMoveController.MoveState.Chase || chaser.IsHoldingNow ||
+                !chaser.Target.IsMove || !chaser.TryGetComponent<Jump>(out var jump) || jump.InFlight)
+                return;
+
+            var player = chaser.Target;
+            var delta = player.transform.position - chaser.transform.position;
             float distance = Vector3.ProjectOnPlane(delta, Vector3.up).magnitude;
-            float spacing = chaser.CharacterController.radius + chaser.Target.CharacterController.radius;
-            float limit = Mathf.Max(0f, distance - spacing) / 0.15f;
+            // 主人公と同じ最高速度では、ダッシュ中に開いた差を縮められない。
+            const float followDistance = 1.6f;
+            float targetSpeed = player.CurrentSpeed + (distance - followDistance) * 3f;
+            if (Vector3.Dot(player.transform.forward, delta) > 0f)
+                targetSpeed = Mathf.Max(targetSpeed, player.CurrentSpeed * 0.65f);
+            __result = Mathf.Clamp(targetSpeed, 0f, __result * 1.2f);
+        }
+
+        [HarmonyPrefix, HarmonyPatch("CalculateMoveVector")]
+        private static void MatchFollowSpeed(BaseMoveController __instance, ref float ___m_ForwardSpeed, float ___m_MaxSpeed)
+        {
+            if (!(__instance is ChaserMoveController chaser) || chaser.Target == null ||
+                chaser.CurrentMoveState != BaseMoveController.MoveState.Chase || chaser.IsHoldingNow ||
+                !chaser.TryGetComponent<Jump>(out var jump) || Time.deltaTime <= 0f)
+                return;
+
+            var player = chaser.Target;
+            var delta = Vector3.ProjectOnPlane(player.transform.position - chaser.transform.position, Vector3.up);
+            float distance = delta.magnitude;
+            float approachTime = Time.deltaTime;
+            if (jump.InFlight || !player.IsMove)
+                approachTime = Mathf.Max(0.15f, approachTime);
+            else if (player.IsDush && Vector3.Dot(chaser.transform.forward, delta) > 0f)
+            {
+                // 短い停止後は主人公にだけダッシュ速度が残るため、離れていく速度に追従する。
+                float awaySpeed = player.CurrentSpeed * Vector3.Dot(player.transform.forward, delta.normalized);
+                float deficit = Mathf.Min(awaySpeed, ___m_MaxSpeed) - ___m_ForwardSpeed;
+                if (deficit > 0f)
+                    ___m_ForwardSpeed += deficit * (1f - Mathf.Exp(-Time.deltaTime / 0.08f));
+            }
+            float spacing = chaser.CharacterController.radius + player.CharacterController.radius;
+            float limit = Mathf.Max(0f, distance - spacing) / approachTime;
             ___m_ForwardSpeed = Mathf.Min(___m_ForwardSpeed, limit);
         }
 
