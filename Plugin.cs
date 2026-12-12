@@ -8,12 +8,13 @@ using UnityEngine;
 
 namespace CRC3D3.FieldJump
 {
-    [BepInPlugin("CRC3D3.FieldJump", "CRC3D3.FieldJump", "0.7.0")]
+    [BepInPlugin("CRC3D3.FieldJump", "CRC3D3.FieldJump", "0.7.1")]
     [HarmonyPatch(typeof(BaseMoveController))]
     public sealed class Plugin : BaseUnityPlugin
     {
         private static ConfigEntry<KeyCode> jumpKey;
         private static ConfigEntry<float> height;
+        private static ConfigEntry<bool> adjustFollow;
         private static ConfigEntry<float> warpDistance;
         private static ConfigEntry<bool> reduceSkirtSway;
 
@@ -24,6 +25,8 @@ namespace CRC3D3.FieldJump
                 "ジャンプ中とダッシュ中に主人公と同行メイドのスカートの揺れを抑える");
             height = Config.Bind("Jump", "Height", 1.8f, new ConfigDescription(
                 "ジャンプの高さ（m）", new AcceptableValueRange<float>(0.2f, 4f)));
+            adjustFollow = Config.Bind("Follow", "AdjustFollow", true,
+                "同行メイドの動き出しを早め、主人公との距離に合わせて追従速度を調整する（自動ジャンプとワープには影響しません）");
             warpDistance = Config.Bind("Follow", "WarpDistance", 20f, new ConfigDescription(
                 "同行メイドがプレイヤーの近くにワープする距離（m）", new AcceptableValueRange<float>(3f, 100f)));
             Harmony.CreateAndPatchAll(typeof(Plugin));
@@ -88,7 +91,8 @@ namespace CRC3D3.FieldJump
             out (float start, float stop, float near) __state)
         {
             __state = default;
-            if (!(__instance is ChaserMoveController chaser) || chaser.Target == null || chaser.IsHoldingNow ||
+            if (!(__instance is ChaserMoveController chaser) || !adjustFollow.Value ||
+                chaser.Target == null || chaser.IsHoldingNow ||
                 (chaser.CurrentMoveState != BaseMoveController.MoveState.Idle &&
                  chaser.CurrentMoveState != BaseMoveController.MoveState.Chase))
                 return;
@@ -116,7 +120,7 @@ namespace CRC3D3.FieldJump
         [HarmonyPostfix, HarmonyPatch("CalculateTargetSpeed")]
         private static void AdjustFollowSpeed(BaseMoveController __instance, ref float __result)
         {
-            if (!(__instance is ChaserMoveController chaser) || chaser.Target == null ||
+            if (!(__instance is ChaserMoveController chaser) || !adjustFollow.Value || chaser.Target == null ||
                 chaser.CurrentMoveState != BaseMoveController.MoveState.Chase || chaser.IsHoldingNow ||
                 !chaser.Target.IsMove || !chaser.TryGetComponent<Jump>(out var jump) || jump.InFlight)
                 return;
@@ -137,7 +141,8 @@ namespace CRC3D3.FieldJump
         {
             if (!(__instance is ChaserMoveController chaser) || chaser.Target == null ||
                 chaser.CurrentMoveState != BaseMoveController.MoveState.Chase || chaser.IsHoldingNow ||
-                !chaser.TryGetComponent<Jump>(out var jump) || Time.deltaTime <= 0f)
+                !chaser.TryGetComponent<Jump>(out var jump) || Time.deltaTime <= 0f ||
+                (!adjustFollow.Value && !jump.InFlight))
                 return;
 
             var player = chaser.Target;
