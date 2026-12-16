@@ -135,20 +135,25 @@ namespace CRC3D3.FieldJump
             position = hips.localPosition;
             applied = true;
 
+            float time = Time.time - (driver == null ? 0f : 0.32f);
+            float weight = (0.6f + speed * 0.4f) * Mathf.Clamp01(1f - crouch * 2f);
+            float breath = weight * Mathf.Sin(time * 2.1f);
+            float sway = weight * Mathf.Sin(time * 1.7f);
             float height = ankleHeight + left.LegLength - 0.05f - speed * 0.035f - crouch * 0.135f;
-            hips.position = board.TransformPoint(steer * 0.02f, height, offset - 0.055f - crouch * 0.055f);
+            hips.position = board.TransformPoint(steer * 0.02f + sway * 0.008f, height + breath * 0.011f,
+                offset - 0.055f - crouch * 0.055f);
             hips.rotation = board.rotation * Quaternion.Euler(-90f, 0f, 90f);
             var upright = board.rotation * Quaternion.Euler(0f, -90f, -90f);
             pelvis.rotation = board.rotation * Quaternion.Euler(0f, -72f, -90f);
-            float lean = 10f + speed * 11f + crouch * 10f;
+            float lean = 10f + speed * 11f + crouch * 10f - breath * 1.2f;
             if (driver != null)
                 lean += 12f;
-            spine.rotation = board.rotation * Quaternion.Euler(lean, steer * 10f, -steer * 4f)
+            spine.rotation = board.rotation * Quaternion.Euler(lean, steer * 10f + sway, -steer * 4f)
                 * Quaternion.Euler(0f, -90f, -94f);
             foreach (var pose in fixedPose)
                 pose.bone.localRotation = pose.rotation;
             neck.rotation = Quaternion.AngleAxis(12f + lean * 0.35f, board.right) * upright;
-            head.rotation = board.rotation * Quaternion.Euler(8f + lean * 0.15f, steer * 18f, 0f)
+            head.rotation = board.rotation * Quaternion.Euler(8f + lean * 0.15f - breath * 0.6f, steer * 18f - sway, 0f)
                 * Quaternion.Euler(0f, -90f, -90f);
             var bar = Quaternion.Euler(0f, steer * 14f, 0f);
             left.Apply(board, bar, this);
