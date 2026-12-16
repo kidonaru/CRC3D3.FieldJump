@@ -23,6 +23,7 @@ namespace CRC3D3.FieldJump
         internal ChaserMoveController Passenger { get; private set; }
         private float speed;
         private float travelYaw;
+        private Vector3 moveDirection;
         private float steer;
 
         internal Ride(PlayerMoveController player)
@@ -124,15 +125,35 @@ namespace CRC3D3.FieldJump
             steer = Mathf.MoveTowards(steer, lean, 5f * dt);
 
             var origin = player.transform.position;
-            var travel = Quaternion.Euler(0f, travelYaw, 0f) * Vector3.forward;
-            player.MoveCharacterController(travel * (speed * dt));
+            moveDirection = Quaternion.Euler(0f, travelYaw, 0f) * Vector3.forward;
+            player.MoveCharacterController(moveDirection * (speed * dt));
+            moveDirection = Vector3.zero;
             var delta = player.transform.position - origin;
-            float distance = Vector3.Dot(delta, travel);
-            if ((player.CharacterController.collisionFlags & CollisionFlags.Sides) != 0 &&
-                Mathf.Abs(distance) < Mathf.Abs(speed * dt) * 0.5f)
-                speed = distance / dt;
             scooter.Animate(Vector3.Dot(delta, player.transform.forward), steer);
             return Mathf.Abs(speed);
+        }
+
+        internal void HitWall(Vector3 normal)
+        {
+            if (moveDirection == Vector3.zero || Mathf.Abs(normal.y) > 0.3f)
+                return;
+            normal.y = 0f;
+            normal.Normalize();
+            float impact = -Vector3.Dot(moveDirection, normal) * speed;
+            if (impact <= 0f)
+                return;
+
+            var tangent = Vector3.Cross(Vector3.up, normal);
+            float along = Vector3.Dot(moveDirection, tangent);
+            if (Mathf.Abs(along) < 0.1f)
+            {
+                speed = -Mathf.Sign(speed) * Mathf.Clamp((impact - 4f) * 0.15f, 0f, 2f);
+                return;
+            }
+
+            speed *= Mathf.Abs(along);
+            moveDirection = tangent * Mathf.Sign(along);
+            travelYaw = Mathf.Atan2(moveDirection.x, moveDirection.z) * Mathf.Rad2Deg;
         }
 
         internal void Apply(Transform root, float bend, FieldFloor floor)

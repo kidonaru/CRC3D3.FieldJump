@@ -271,6 +271,8 @@ namespace CRC3D3.FieldJump
         internal bool InFlight => phase == Phase.Flight || phase == Phase.SecondFlight;
         internal Ride Ride { get; private set; }
 
+        private void OnControllerColliderHit(ControllerColliderHit hit) => Ride?.HitWall(hit.normal);
+
         internal void ToggleRide(PlayerMoveController player)
         {
             if (phase != Phase.Ground)
