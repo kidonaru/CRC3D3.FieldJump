@@ -67,6 +67,69 @@ public static class RideCheck
             action + "（" + peaks + "段）");
     }
 
+    private static System.Collections.IEnumerator CheckHair(PlayerMoveController p, ChaserMoveController follower,
+        BoxCollider ramp, WaitForEndOfFrame wait)
+    {
+        Transform head = null, tip = null;
+        float length = 0.1f;
+        foreach (var hair in follower.maid.body0.GetComponentsInChildren<DynamicYureBone>())
+        {
+            if (!hair.isActiveAndEnabled || !hair.IsMagicaCloth2Mode ||
+                (hair.mpn != MPN.hairt && hair.mpn != MPN.hairr && hair.mpn != MPN.hairs))
+                continue;
+            var cloth = hair.MagicaCloth2Controller?.Cloth;
+            if (cloth == null || !cloth.isActiveAndEnabled)
+                continue;
+            foreach (var root in cloth.SerializeData.rootBones)
+            {
+                var end = root;
+                while (end.childCount > 0)
+                    end = end.GetChild(0);
+                float span = Vector3.Distance(root.position, end.position);
+                if (span <= length)
+                    continue;
+                length = span;
+                head = root.parent;
+                tip = end;
+            }
+        }
+        if (tip == null)
+        {
+            Result += "対象外 計測できる長さの髪なし\n";
+            yield break;
+        }
+
+        var flat = new GameObject("Runup") { layer = ramp.gameObject.layer };
+        flat.transform.SetParent(ramp.transform);
+        flat.transform.position = ramp.transform.TransformPoint(Vector3.back * ramp.size.z * 0.5f);
+        var floor = flat.AddComponent<BoxCollider>();
+        floor.center = new Vector3(0f, -0.5f, -4f);
+        floor.size = new Vector3(8f, 1f, 8f);
+        var from = flat.transform.position + Vector3.back * 5f + Vector3.up * 0.05f;
+        p.StopMovementImmediately();
+        p.SetPos(from);
+        follower.SetPos(from + Vector3.left);
+        p.Camera.aroundAngle = new Vector2(0f, 12f);
+        yield return wait;
+        press = KeyCode.B;
+        for (int i = 0; i < 20; i++) yield return wait;
+        press = KeyCode.Q;
+        for (int i = 0; i < 10; i++) yield return wait;
+        Check(RidingBehind(p, follower), "坂の手前で二人乗り");
+        throttle = KeyCode.W;
+        for (int i = 0; i < 90; i++) yield return wait;
+        var range = new Bounds(head.InverseTransformPoint(tip.position), Vector3.zero);
+        for (int i = 0; i < 30; i++)
+        {
+            yield return wait;
+            range.Encapsulate(head.InverseTransformPoint(tip.position));
+        }
+        throttle = KeyCode.None;
+        float mm = range.size.magnitude * 1000f;
+        Check(p.transform.position.y > from.y + 2f && mm > 2f,
+            "二人乗りで坂を定速走行中も毛先が揺れる " + mm.ToString("F1") + " mm");
+    }
+
     private static System.Collections.IEnumerator CheckSlope(PlayerMoveController p, ChaserMoveController follower)
     {
         var surface = new GameObject("RideCheck") { layer = LayerMask.NameToLayer("BackGround") };
@@ -79,6 +142,8 @@ public static class RideCheck
             ramp.center = Vector3.down * 0.5f;
             ramp.size = new Vector3(8f, 1f, 12f);
             surface.transform.rotation = Quaternion.Euler(-14f, 0f, 0f);
+            if (follower != null)
+                yield return CheckHair(p, follower, ramp, wait);
             for (int i = 0; i < 3; i++)
             {
                 p.StopMovementImmediately();
