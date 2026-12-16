@@ -28,6 +28,36 @@ public static class RideCheck
         Result += (ok ? "成功 " : "失敗 ") + action + "\n";
     }
 
+    private static System.Collections.IEnumerator CheckJump(PlayerMoveController player, int presses,
+        int expected, string action)
+    {
+        var start = player.transform.position;
+        int peaks = 0;
+        float previous = 0f;
+        bool rising = false;
+        press = KeyCode.Space;
+        for (int i = 0; i < 240; i++)
+        {
+            yield return null;
+            float height = player.transform.position.y - start.y;
+            if (height > 0.5f && height > previous)
+                rising = true;
+            if (rising && height < previous)
+            {
+                peaks++;
+                rising = false;
+                if (peaks < presses)
+                    press = KeyCode.Space;
+            }
+            previous = height;
+            if (peaks > 0 && height < 0.02f)
+                break;
+        }
+        for (int i = 0; i < 20; i++) yield return null;
+        Check(peaks == expected && Vector3.Distance(player.transform.position, start) < 0.1f,
+            action + "（" + peaks + "段）");
+    }
+
     public static System.Collections.IEnumerator Run()
     {
         var p = PlayerMoveController.Instance;
@@ -83,19 +113,14 @@ public static class RideCheck
             Check(Vector3.Dot(p.transform.position - before, forward) < -0.2f, "後退");
             throttle = KeyCode.None;
             for (int i = 0; i < 40; i++) yield return null;
-            before = p.transform.position;
-            press = KeyCode.Space;
-            float peak = 0f;
-            for (int i = 0; i < 120; i++)
-            {
-                yield return null;
-                peak = Mathf.Max(peak, p.transform.position.y - before.y);
-            }
-            Check(peak > 0.5f && Vector3.Distance(p.transform.position, before) < 0.1f, "乗車ジャンプと着地 " + peak);
+            yield return CheckJump(p, 1, 1, "乗車ジャンプと着地");
+            yield return CheckJump(p, 3, 2, "乗車中は二段まで");
+            yield return CheckJump(p, 2, 2, "着地後に再び二段ジャンプ");
             press = KeyCode.B;
             yield return null;
             yield return null;
             Check(Mathf.Abs(p.Camera.distance - 2f) < 0.01f, "降車時にズームが戻る");
+            yield return CheckJump(p, 2, 1, "徒歩では一段まで");
             before = p.transform.position;
             turn = KeyCode.A;
             for (int i = 0; i < 25; i++) yield return null;

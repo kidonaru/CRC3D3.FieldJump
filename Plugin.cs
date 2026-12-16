@@ -209,7 +209,7 @@ namespace CRC3D3.FieldJump
 
     internal sealed class Jump : MonoBehaviour
     {
-        private enum Phase { Ground, PushOff, Flight, Landing }
+        private enum Phase { Ground, PushOff, Flight, SecondFlight, Landing }
         private const float PushTime = 0.07f;
         private const float LandTime = 0.18f;
         private const float AirAcceleration = 9f;
@@ -242,7 +242,7 @@ namespace CRC3D3.FieldJump
         private readonly List<DynamicSkirtBone> skirts = new List<DynamicSkirtBone>();
         private bool reducingSway;
 
-        internal bool InFlight => phase == Phase.Flight;
+        internal bool InFlight => phase == Phase.Flight || phase == Phase.SecondFlight;
         internal Ride Ride { get; private set; }
 
         internal void ToggleRide(PlayerMoveController player)
@@ -337,7 +337,7 @@ namespace CRC3D3.FieldJump
 
         internal bool TryBringNear(ChaserMoveController chaser)
         {
-            if (!lastGround.HasValue || phase == Phase.Flight || phase == Phase.PushOff)
+            if (!lastGround.HasValue || InFlight || phase == Phase.PushOff)
                 return false;
 
             var controller = chaser.CharacterController;
@@ -461,6 +461,12 @@ namespace CRC3D3.FieldJump
                     dt = elapsed;
                 }
             }
+            else if (Ride != null && pressed && phase == Phase.Flight && launchSpeed > 0f)
+            {
+                phase = Phase.SecondFlight;
+                speed = launchSpeed;
+                elapsed = 0f;
+            }
 
             float nextSpeed = Mathf.Max(speed - gravity * dt, -25f);
             float rise = (speed + nextSpeed) * 0.5f * dt;
@@ -531,8 +537,14 @@ namespace CRC3D3.FieldJump
             }
             if (Ride != null)
             {
-                float bend = phase == Phase.PushOff ? elapsed / PushTime :
-                    InFlight ? 0.5f : phase == Phase.Landing ? Mathf.Sin(Mathf.PI * elapsed / LandTime) : 0f;
+                float bend = phase switch
+                {
+                    Phase.PushOff => elapsed / PushTime,
+                    Phase.Flight => 0.5f,
+                    Phase.SecondFlight => Mathf.SmoothStep(1f, 0.5f, elapsed / LandTime),
+                    Phase.Landing => Mathf.Sin(Mathf.PI * elapsed / LandTime),
+                    _ => 0f
+                };
                 Ride.Apply(actor.maid.body0.m_trBones, bend);
                 return;
             }
@@ -577,7 +589,7 @@ namespace CRC3D3.FieldJump
             }
             else if (phase == Phase.PushOff)
                 crouch = Mathf.SmoothStep(0f, 1f, elapsed / PushTime);
-            else if (phase == Phase.Flight)
+            else if (InFlight)
             {
                 if (launchSpeed > 0f)
                     crouch = Mathf.Clamp01(1f - elapsed / 0.08f);
