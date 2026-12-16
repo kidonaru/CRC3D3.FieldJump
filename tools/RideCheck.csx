@@ -374,6 +374,61 @@ public static class RideCheck
         }
     }
 
+    private static System.Collections.IEnumerator CheckCrest(PlayerMoveController p, ChaserMoveController follower)
+    {
+        var crest = new Vector3(-235.0643f, 1.119374f, 82.87958f);
+        const float yaw = 2.32193f;
+        var uphill = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+        var wait = new WaitForEndOfFrame();
+        int ground = LayerMask.GetMask("BackGround");
+        foreach (bool runup in new[] { false, true })
+        {
+            var start = runup ? crest - uphill * 7f - Vector3.up * 0.9544f : crest;
+            p.StopMovementImmediately();
+            p.SetPos(start);
+            if (follower != null)
+                follower.SetPos(start + Vector3.back * 1.5f);
+            p.Camera.aroundAngle = new Vector2(yaw, 12f);
+            yield return wait;
+            yield return wait;
+            press = KeyCode.B;
+            yield return wait;
+            yield return wait;
+            if (follower != null)
+            {
+                press = KeyCode.Q;
+                yield return wait;
+                yield return wait;
+            }
+            var board = p.transform.Find("Scooter");
+            var front = board.Find("Steering/Wheel");
+            var rear = board.Find("Wheel");
+            bool clear = true;
+            bool tilted = false;
+            if (runup)
+                throttle = KeyCode.W;
+            for (int i = 0; i < (runup ? 150 : 30); i++)
+            {
+                float z = Vector3.Dot(p.transform.position - crest, uphill);
+                if (z > -0.5f)
+                {
+                    tilted |= board.forward.y > 0.45f;
+                    clear &= !Physics.CheckCapsule(front.position, rear.position, 0.115f, ground, QueryTriggerInteraction.Ignore);
+                }
+                if (z > 1.25f) break;
+                yield return wait;
+            }
+            throttle = KeyCode.None;
+            float moved = Vector3.Dot(p.transform.position - crest, uphill);
+            Check(tilted && clear, "スケートパークの急坂で車体が傾き、車輪とデッキが路面に沈まない" +
+                (runup ? "（助走あり）" : "（停止時）"));
+            if (runup)
+                Check(moved > 1.25f && p.transform.position.y > 1.8f, "勢いを保って坂の上段に乗る");
+            else
+                Check(moved < -0.3f && p.transform.forward.z > 0.99f, "頂上手前で停止すると坂を後退する");
+        }
+    }
+
     public static System.Collections.IEnumerator Run()
     {
         var p = PlayerMoveController.Instance;
@@ -502,6 +557,7 @@ public static class RideCheck
                     Vector3.Distance(from, follower.transform.position) > 0.1f, "ワープ後に徒歩で追従を再開");
             }
             yield return CheckSlope(p, follower);
+            yield return CheckCrest(p, follower);
             Result += "完了";
         }
         finally

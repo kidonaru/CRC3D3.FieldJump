@@ -76,7 +76,7 @@ blender --background --factory-startup --python-exit-code 1 --python tools/scoot
 
 ### 走行の実機テスト
 
-既定のキー設定とジャンプの高さで三人称視点にし、手を離して徒歩で停止します。同行者は1人までにしてください。テスト中は広場と、その上空に一時的に作る走行路、坂、階段に移動します。
+既定のキー設定とジャンプの高さで三人称視点にし、手を離して徒歩で停止します。同行者は1人までにしてください。テスト中は広場、その上空に一時的に作る走行路と坂、階段、スケートパークの急坂に移動します。
 
 1. DevBridge の `eval_csharp` に [RideCheck.csx](tools/RideCheck.csx) の内容を渡します。
 2. `CrcMove.Controller.PlayerMoveController.Instance.StartCoroutine(RideCheck.Run());` を実行します。
