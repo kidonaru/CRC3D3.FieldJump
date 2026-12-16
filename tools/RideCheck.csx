@@ -196,28 +196,34 @@ public static class RideCheck
         throttle = turn = KeyCode.None;
     }
 
+    private static System.Collections.IEnumerator ApproachWall(PlayerMoveController p, ChaserMoveController follower,
+        Vector3 start, float angle, WaitForEndOfFrame wait)
+    {
+        p.StopMovementImmediately();
+        p.SetPos(start + Vector3.up * 0.05f);
+        if (follower != null)
+            follower.SetPos(start + Vector3.left * 2f);
+        p.Camera.aroundAngle = new Vector2(angle, 12f);
+        yield return wait;
+        press = KeyCode.B;
+        yield return wait;
+        yield return wait;
+        throttle = KeyCode.W;
+        if (!GameMain.ConfigManager.game.DefaultMoveRun)
+            turn = KeyCode.LeftShift;
+    }
+
     private static System.Collections.IEnumerator CheckWall(PlayerMoveController p, ChaserMoveController follower,
         GameObject surface, WaitForEndOfFrame wait)
     {
         var wall = surface.AddComponent<BoxCollider>();
-        wall.size = new Vector3(80f, 5f, 1f);
+        wall.size = new Vector3(24f, 5f, 1f);
         wall.center = new Vector3(0f, 2.5f, 0.5f);
         var center = surface.transform.position;
         var start = center + Vector3.back * 12f;
         foreach (float angle in new[] { 30f, 0f })
         {
-            p.StopMovementImmediately();
-            p.SetPos(start + Vector3.up * 0.05f);
-            if (follower != null)
-                follower.SetPos(start + Vector3.left * 2f);
-            p.Camera.aroundAngle = new Vector2(angle, 12f);
-            yield return wait;
-            press = KeyCode.B;
-            yield return wait;
-            yield return wait;
-            throttle = KeyCode.W;
-            if (!GameMain.ConfigManager.game.DefaultMoveRun)
-                turn = KeyCode.LeftShift;
+            yield return ApproachWall(p, follower, start, angle, wait);
             for (int i = 0; i < 150 && p.transform.position.z < center.z - 0.35f; i++) yield return wait;
             var contact = p.transform.position;
             Check(contact.z > center.z - 0.4f && contact.z < center.z, "壁の手前で接触 " + angle + "度");
@@ -227,6 +233,15 @@ public static class RideCheck
                 var slide = p.transform.position - contact;
                 Check(slide.x > 1.3f && slide.x < 2.2f && Mathf.Abs(slide.z) < 0.05f,
                     "斜めに当たると壁沿いの勢いを保つ");
+                var midway = p.transform.position;
+                for (int i = 0; i < 12; i++) yield return wait;
+                float next = p.transform.position.x - midway.x;
+                Check(next > 1f && next < slide.x && p.transform.forward.x > 0.98f,
+                    "壁を擦ると徐々に減速して車体が壁と平行になる");
+                throttle = turn = KeyCode.None;
+                for (int i = 0; i < 45; i++) yield return wait;
+                Check(p.transform.position.x > center.x + 13f && Mathf.Abs(p.transform.position.z - contact.z) < 0.1f,
+                    "壁の端を抜けても壁沿いの慣性で進む");
             }
             else
             {
@@ -245,13 +260,46 @@ public static class RideCheck
             }
             throttle = turn = KeyCode.None;
         }
+        wall.size = new Vector3(80f, 5f, 1f);
+        start = center + Vector3.back * 67f;
+        yield return ApproachWall(p, follower, start, 15f, wait);
+        for (int i = 0; i < 250 && p.transform.position.z < center.z - 6f; i++) yield return wait;
+        throttle = KeyCode.D;
+        p.Camera.aroundAngle = new Vector2(0f, 12f);
+        for (int i = 0; i < 30 && p.transform.position.z < center.z - 0.35f; i++) yield return wait;
+        var corner = p.transform.position;
+        p.Camera.aroundAngle = new Vector2(45f, 12f);
+        for (int i = 0; i < 10; i++) yield return wait;
+        Check(corner.z > center.z - 0.4f && p.transform.position.z < corner.z - 0.3f &&
+            p.transform.position.x > corner.x + 2f, "地上のドリフトで接触直後に壁から離れられる");
+        throttle = turn = KeyCode.None;
+
+        yield return ApproachWall(p, follower, start, 0f, wait);
+        for (int i = 0; i < 250 && p.transform.position.z < center.z - 19f; i++) yield return wait;
+        press = KeyCode.Space;
+        for (int i = 0; i < 10; i++) yield return wait;
+        throttle = KeyCode.D;
+        for (int i = 0; i < 60 && p.transform.position.z < center.z - 0.35f; i++) yield return wait;
+        var hit = p.transform.position;
+        Check(hit.y > center.y + 1f && hit.z > center.z - 0.4f && p.transform.forward.x > 0.95f,
+            "ジャンプ中に車体を右へ向けて側面から壁に接触");
+        for (int i = 0; i < 12; i++) yield return wait;
+        Check(p.transform.position.x > hit.x + 2f && Mathf.Abs(p.transform.position.z - hit.z) < 0.1f,
+            "側面で当たっても反転せず壁に沿って滑る");
+        for (int i = 0; i < 20; i++) yield return wait;
+        var beforeExit = p.transform.position;
+        p.Camera.aroundAngle = new Vector2(45f, 12f);
+        for (int i = 0; i < 8; i++) yield return wait;
+        Check(p.transform.position.z < beforeExit.z - 0.15f && p.transform.position.x > beforeExit.x + 1f,
+            "着地後に壁から離すとすぐに進路を変えられる");
+        throttle = turn = KeyCode.None;
         wall.enabled = false;
     }
 
     private static System.Collections.IEnumerator CheckSlope(PlayerMoveController p, ChaserMoveController follower)
     {
         var surface = new GameObject("RideCheck") { layer = LayerMask.NameToLayer("BackGround") };
-        var center = p.transform.position + Vector3.up * 12f;
+        var center = p.transform.position + Vector3.up * 30f;
         surface.transform.position = center;
         var wait = new WaitForEndOfFrame();
         try
@@ -438,7 +486,7 @@ public static class RideCheck
             {
                 press = KeyCode.Q;
                 yield return null;
-                yield return null;
+                yield return new WaitForEndOfFrame();
                 Check(RidingBehind(p, follower), "ワープ前に二人乗り");
             }
             p.SetPos(start);
