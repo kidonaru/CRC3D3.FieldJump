@@ -6,7 +6,8 @@ namespace CRC3D3.FieldJump
 {
     internal sealed class Ride
     {
-        private const float TopSpeed = 30f;
+        private const float TopSpeed = 40f;
+        private const float MinGripSpeed = 30f;
         private const float CruiseSpeed = 10f;
         private const float ReverseSpeed = 3f;
         private const float TurnRate = 180f;
@@ -24,6 +25,7 @@ namespace CRC3D3.FieldJump
         private float speed;
         private float travelYaw;
         private Vector3 moveDirection;
+        private Vector3 groundNormal = Vector3.up;
         private Collider wall;
         private Vector3 wallNormal;
         private float steer;
@@ -146,7 +148,7 @@ namespace CRC3D3.FieldJump
                     speed = Mathf.MoveTowards(speed, target, (target * speed < 0f ? 24f : 10f) * dt);
                 }
 
-                float gripRate = Mathf.Lerp(240f, 100f, Mathf.InverseLerp(CruiseSpeed, TopSpeed, speed));
+                float gripRate = Mathf.Lerp(240f, 100f, Mathf.InverseLerp(CruiseSpeed, MinGripSpeed, speed));
                 travelYaw = Mathf.Abs(speed) < 1f ? yaw : Mathf.MoveTowardsAngle(travelYaw, yaw, gripRate * dt);
             }
 
@@ -161,6 +163,24 @@ namespace CRC3D3.FieldJump
             var delta = player.transform.position - origin;
             scooter.Animate(Vector3.Dot(delta, player.transform.forward), steer);
             return Mathf.Abs(speed);
+        }
+
+        internal float UpdateGround(Vector3 normal, Vector3? lastGround)
+        {
+            var previous = groundNormal;
+            groundNormal = lastGround.HasValue ? normal : Vector3.up;
+            if (speed < 8f || !lastGround.HasValue)
+                return 0f;
+
+            var direction = player.transform.position - lastGround.Value;
+            direction.y = 0f;
+            direction.Normalize();
+            if (Vector3.Dot(direction, normal) < -0.001f)
+                return 0f;
+
+            float slope = -Vector3.Dot(direction, previous) / previous.y;
+            float verticalSpeed = speed * slope / Mathf.Sqrt(1f + slope * slope);
+            return verticalSpeed >= 3f ? verticalSpeed : 0f;
         }
 
         internal void HitWall(ControllerColliderHit hit)

@@ -469,17 +469,23 @@ namespace CRC3D3.FieldJump
             elapsed += dt;
             if (!InFlight)
             {
-                if (!floor.Find(transform.position, 0.35f, 0.25f, out float ground))
+                bool grounded = floor.Find(transform.position, 0.35f, 0.25f, out float ground, out var normal);
+                bool rolling = phase == Phase.Ground || phase == Phase.Landing;
+                float lift = Ride?.UpdateGround(normal, rolling && !pressed ? lastGround : null) ?? 0f;
+                if (grounded)
                 {
-                    BeginFlight(0f);
+                    Snap(actor, ground);
+                    lastGround = transform.position;
+                }
+                if (!grounded || lift > 0f)
+                {
+                    BeginFlight(Mathf.Min(lift, Mathf.Sqrt(2f * gravity * height)));
                     elapsed = 0f;
                     runningJump = false;
                     standingJump = false;
                 }
                 else
                 {
-                    Snap(actor, ground);
-                    lastGround = transform.position;
                     if (phase == Phase.Landing && elapsed >= LandTime)
                         phase = Phase.Ground;
                     if (phase == Phase.Ground && (pressed || (chaser != null && NeedsJump(chaser, height))))

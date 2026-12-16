@@ -172,7 +172,10 @@ namespace CRC3D3.FieldJump
             Geometry = geometry;
         }
 
-        public bool Find(Vector3 feet, float above, float below, out float height)
+        public bool Find(Vector3 feet, float above, float below, out float height) =>
+            Find(feet, above, below, out height, out _);
+
+        public bool Find(Vector3 feet, float above, float below, out float height, out Vector3 normal)
         {
             var ray = new Ray(feet + Vector3.up * above, Vector3.down);
             float distance = above + below;
@@ -180,6 +183,7 @@ namespace CRC3D3.FieldJump
                 && hit.normal.y > 0.3f)
             {
                 height = hit.point.y;
+                normal = hit.normal;
                 return true;
             }
 
@@ -190,6 +194,7 @@ namespace CRC3D3.FieldJump
             }
 
             height = float.NegativeInfinity;
+            normal = Vector3.up;
             foreach (var surface in nearby)
             {
                 if (surface == null || !surface.enabled || !surface.gameObject.activeInHierarchy ||
@@ -200,6 +205,7 @@ namespace CRC3D3.FieldJump
                 {
                     distance = hit.distance;
                     height = hit.point.y;
+                    normal = hit.normal;
                 }
             }
             return height > float.NegativeInfinity;

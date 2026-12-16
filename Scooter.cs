@@ -99,7 +99,8 @@ namespace CRC3D3.FieldJump
             var forward = player.forward;
             float targetPitch = 0f;
             float lift = 0f;
-            float clearance = 0f;
+            float frontZ = steering.localPosition.z + front.localPosition.z;
+            float clearance = floor == null ? frontZ + .2f : 0f;
             if (floor != null)
             {
                 (float z, float y) Support(float z, float above)
@@ -111,7 +112,6 @@ namespace CRC3D3.FieldJump
                     return floor.Find(feet + forward * z, above, below, out y) ? (z, y) : (0f, feet.y);
                 }
 
-                float frontZ = steering.localPosition.z + front.localPosition.z;
                 var back = Support(rear.localPosition.z, -rear.localPosition.z + .2f);
                 var nose = Support(frontZ, back.y < feet.y - .01f ? 1f : frontZ + .2f);
                 if (nose.z > back.z)
