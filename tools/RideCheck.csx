@@ -141,6 +141,61 @@ public static class RideCheck
             "二人乗りで坂を定速走行中も毛先が揺れる " + mm.ToString("F1") + " mm");
     }
 
+    private static System.Collections.IEnumerator CheckDrift(PlayerMoveController p, ChaserMoveController follower,
+        BoxCollider track, WaitForEndOfFrame wait)
+    {
+        track.size = new Vector3(160f, 1f, 160f);
+        var start = track.transform.position + Vector3.back * 55f;
+        p.StopMovementImmediately();
+        p.SetPos(start + Vector3.up * 0.05f);
+        if (follower != null)
+            follower.SetPos(start + Vector3.left);
+        p.Camera.aroundAngle = new Vector2(0f, 12f);
+        yield return wait;
+        press = KeyCode.B;
+        yield return wait;
+        if (follower != null)
+            press = KeyCode.Q;
+        yield return wait;
+        throttle = KeyCode.W;
+        if (!GameMain.ConfigManager.game.DefaultMoveRun)
+            turn = KeyCode.LeftShift;
+        for (int i = 0; i < 190; i++) yield return wait;
+        float from = p.transform.position.z;
+        for (int i = 0; i < 30; i++) yield return wait;
+        float speed = (p.transform.position.z - from) * 2f;
+        Check(Mathf.Abs(speed - 30f) < 0.1f, "高速走行の最高速度 " + speed + " m/s");
+
+        press = KeyCode.Space;
+        for (int i = 0; i < 20 && p.transform.position.y < start.y + 0.1f; i++) yield return wait;
+        var takeoff = p.transform.position;
+        throttle = KeyCode.D;
+        for (int i = 0; i < 12; i++) yield return wait;
+        var flight = p.transform.position - takeoff;
+        Check(p.transform.position.y > start.y + 0.1f && p.transform.forward.x > 0.4f &&
+            Mathf.Abs(flight.x) < 0.1f && flight.z > 5.8f, "空中で車体だけ右に向き、飛び出した方向と速度を保つ");
+        for (int i = 0; i < 100 && p.transform.position.y > start.y + 0.02f; i++) yield return wait;
+        var landing = p.transform.position;
+        for (int i = 0; i < 10; i++) yield return wait;
+        var slide = p.transform.position - landing;
+        Check(Mathf.Abs(landing.y - start.y) < 0.03f && p.transform.forward.x > 0.9f &&
+            slide.z > 3f && slide.x > 0.2f, "着地直後は横滑りしながら右へ曲がる");
+        if (follower != null)
+            Check(RidingBehind(p, follower), "ドリフト中も二人乗りを維持");
+        for (int i = 0; i < 50; i++) yield return wait;
+        var straight = p.transform.position;
+        for (int i = 0; i < 10; i++) yield return wait;
+        var travel = p.transform.position - straight;
+        Check(travel.x > 4.8f && Mathf.Abs(travel.z) < 0.1f, "ドリフト後は車体の向きに直進");
+        throttle = KeyCode.W;
+        for (int i = 0; i < 30; i++) yield return wait;
+        var corner = p.transform.position;
+        for (int i = 0; i < 5; i++) yield return wait;
+        Check(p.transform.forward.z > 0.99f && p.transform.position.x > corner.x + 0.8f &&
+            p.transform.position.z > corner.z + 1f, "高速走行中の急旋回で横滑り");
+        throttle = turn = KeyCode.None;
+    }
+
     private static System.Collections.IEnumerator CheckSlope(PlayerMoveController p, ChaserMoveController follower)
     {
         var surface = new GameObject("RideCheck") { layer = LayerMask.NameToLayer("BackGround") };
@@ -151,6 +206,7 @@ public static class RideCheck
         {
             var ramp = surface.AddComponent<BoxCollider>();
             ramp.center = Vector3.down * 0.5f;
+            yield return CheckDrift(p, follower, ramp, wait);
             ramp.size = new Vector3(8f, 1f, 12f);
             surface.transform.rotation = Quaternion.Euler(-14f, 0f, 0f);
             if (follower != null)
