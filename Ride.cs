@@ -103,7 +103,7 @@ namespace CRC3D3.FieldJump
             return Mathf.Abs(speed);
         }
 
-        internal void Apply(Transform root, float bend)
+        internal void Apply(Transform root, float bend, FieldFloor floor)
         {
             if (pose == null || pose.Root != root)
             {
@@ -111,7 +111,7 @@ namespace CRC3D3.FieldJump
                 passengerPose = null;
             }
             float ratio = Mathf.Clamp01(speed / TopSpeed);
-            scooter.Root.localRotation = Quaternion.Euler(0f, 0f, -steer * ratio * 12f);
+            scooter.Align(floor, -steer * ratio * 12f);
             pose.Apply(scooter.Root, ratio, steer, bend);
             if (Passenger is null)
                 return;

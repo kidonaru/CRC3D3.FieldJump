@@ -584,7 +584,7 @@ namespace CRC3D3.FieldJump
                     Phase.Landing => Mathf.Sin(Mathf.PI * elapsed / LandTime),
                     _ => 0f
                 };
-                Ride.Apply(actor.maid.body0.m_trBones, bend);
+                Ride.Apply(actor.maid.body0.m_trBones, bend, InFlight ? null : floor);
                 return;
             }
             if (pose == null || pose.Root != actor.maid.body0.m_trBones)

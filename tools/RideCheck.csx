@@ -67,6 +67,62 @@ public static class RideCheck
             action + "（" + peaks + "段）");
     }
 
+    private static System.Collections.IEnumerator CheckSlope(PlayerMoveController p, ChaserMoveController follower)
+    {
+        var surface = new GameObject("RideCheck") { layer = LayerMask.NameToLayer("BackGround") };
+        var center = p.transform.position + Vector3.up * 12f;
+        surface.transform.position = center;
+        var wait = new WaitForEndOfFrame();
+        try
+        {
+            var ramp = surface.AddComponent<BoxCollider>();
+            ramp.center = Vector3.down * 0.5f;
+            ramp.size = new Vector3(8f, 1f, 12f);
+            surface.transform.rotation = Quaternion.Euler(-14f, 0f, 0f);
+            for (int i = 0; i < 3; i++)
+            {
+                p.StopMovementImmediately();
+                p.SetPos(center + Vector3.up * 0.05f);
+                if (follower != null)
+                    follower.SetPos(center + Vector3.left);
+                p.Camera.aroundAngle = new Vector2(i * 90f, 12f);
+                yield return wait;
+                press = KeyCode.B;
+                for (int j = 0; j < 20; j++) yield return wait;
+                var board = p.transform.Find("Scooter");
+                float pitch = Mathf.Asin(board.forward.y) * Mathf.Rad2Deg;
+                Check(Mathf.Abs(pitch - (1 - i) * 14f) < 1f && p.transform.up.y > 0.999f,
+                    "坂の向きに合わせて車体だけが傾く " + pitch);
+            }
+
+            ramp.enabled = false;
+            surface.transform.rotation = Quaternion.identity;
+            for (int i = -5; i <= 5; i++)
+            {
+                var step = surface.AddComponent<BoxCollider>();
+                step.center = new Vector3(0f, i * 0.2f - 0.5f, i * 0.4f);
+                step.size = new Vector3(6f, 1f, 0.4f);
+            }
+            if (follower != null)
+                press = KeyCode.Q;
+            for (int i = 0; i < 20; i++) yield return wait;
+            var scooter = p.transform.Find("Scooter");
+            Check(scooter.forward.y < -0.3f &&
+                (follower == null || follower.transform.position.y > p.transform.position.y + 0.1f),
+                "下り階段で前輪が下がり、後席も傾く");
+            var edge = center + new Vector3(0f, 0.2f, 0.2f);
+            Check(Vector3.Dot(scooter.up, edge - scooter.position) < 0.02f, "車輪の間の段の角を越える");
+            press = KeyCode.Space;
+            for (int i = 0; i < 30; i++) yield return wait;
+            Check(p.transform.position.y > center.y + 1f && Mathf.Abs(scooter.forward.y) < 0.05f,
+                "ジャンプ中は下の階段に引っ張られない");
+        }
+        finally
+        {
+            UnityEngine.Object.Destroy(surface);
+        }
+    }
+
     public static System.Collections.IEnumerator Run()
     {
         var p = PlayerMoveController.Instance;
@@ -183,6 +239,7 @@ public static class RideCheck
                 Check(follower.Target == p && !RidingBehind(p, follower) &&
                     Vector3.Distance(from, follower.transform.position) > 0.1f, "ワープ後に徒歩で追従を再開");
             }
+            yield return CheckSlope(p, follower);
             Result += "完了";
         }
         finally

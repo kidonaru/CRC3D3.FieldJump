@@ -12,6 +12,7 @@ namespace CRC3D3.FieldJump
         internal const float Extension = .494f;
         private static readonly Mesh body, fork, wheel, tandemBody;
         private readonly Transform steering, front, rear;
+        private float pitch;
         internal Transform Root { get; }
 
         static Scooter()
@@ -88,6 +89,40 @@ namespace CRC3D3.FieldJump
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
             part.AddComponent<MeshRenderer>().sharedMaterial = paint;
             return part.transform;
+        }
+
+        internal void Align(FieldFloor floor, float roll)
+        {
+            var player = Root.parent;
+            var feet = player.position;
+            var forward = player.forward;
+            float frontZ = steering.localPosition.z + front.localPosition.z;
+            float rearZ = rear.localPosition.z;
+            float frontReach = frontZ + .2f;
+            float rearReach = -rearZ + .2f;
+            float targetPitch = 0f;
+            float lift = 0f;
+            if (floor != null &&
+                floor.Find(feet + forward * frontZ, frontReach, frontReach, out float frontY) &&
+                floor.Find(feet + forward * rearZ, rearReach, rearReach, out float rearY))
+            {
+                float wheelbase = frontZ - rearZ;
+                targetPitch = Mathf.Clamp(-Mathf.Atan2(frontY - rearY, wheelbase) * Mathf.Rad2Deg, -45f, 45f);
+                float centerY = Mathf.Lerp(rearY, frontY, -rearZ / wheelbase);
+                lift = Mathf.Clamp(centerY - feet.y, 0f, .2f);
+            }
+            pitch = Mathf.Lerp(pitch, targetPitch, 1f - Mathf.Exp(-24f * Time.deltaTime));
+            Root.localRotation = Quaternion.Euler(pitch, 0f, roll);
+            // 階段の角をまたぐ間は、両輪を結ぶカプセルでデッキの食い込みも防ぐ。
+            if (targetPitch != 0f || lift > 0f)
+            {
+                const float clearance = .25f;
+                var offset = feet - Root.position + Vector3.up * clearance;
+                if (Physics.CapsuleCast(front.position + offset, rear.position + offset, Radius,
+                    Vector3.down, out var hit, clearance, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore))
+                    lift = Mathf.Max(lift, clearance - hit.distance);
+            }
+            Root.localPosition = Vector3.up * lift;
         }
 
         internal void Animate(float distance, float steer)
