@@ -67,7 +67,7 @@ public static class RideCheck
             action + "（" + peaks + "段）");
     }
 
-    private static System.Collections.IEnumerator CheckHair(PlayerMoveController p, ChaserMoveController follower,
+    private static System.Collections.IEnumerator CheckRideMotion(PlayerMoveController p, ChaserMoveController follower,
         BoxCollider ramp, WaitForEndOfFrame wait)
     {
         Transform head = null, tip = null;
@@ -93,12 +93,6 @@ public static class RideCheck
                 tip = end;
             }
         }
-        if (tip == null)
-        {
-            Result += "対象外 計測できる長さの髪なし\n";
-            yield break;
-        }
-
         var flat = new GameObject("Runup") { layer = ramp.gameObject.layer };
         flat.transform.SetParent(ramp.transform);
         flat.transform.position = ramp.transform.TransformPoint(Vector3.back * ramp.size.z * 0.5f);
@@ -117,14 +111,31 @@ public static class RideCheck
         for (int i = 0; i < 10; i++) yield return wait;
         Check(RidingBehind(p, follower), "坂の手前で二人乗り");
         throttle = KeyCode.W;
-        for (int i = 0; i < 90; i++) yield return wait;
-        var range = new Bounds(head.InverseTransformPoint(tip.position), Vector3.zero);
-        for (int i = 0; i < 30; i++)
+        for (int i = 0; i < 60; i++) yield return wait;
+        var board = p.transform.Find("Scooter");
+        var driver = p.maid.body0.m_trBones.Find("Bip01");
+        var passenger = follower.maid.body0.m_trBones.Find("Bip01");
+        var front = new Bounds(board.InverseTransformPoint(driver.position), Vector3.zero);
+        var rear = new Bounds(board.InverseTransformPoint(passenger.position), Vector3.zero);
+        var range = new Bounds();
+        for (int i = 1; i <= 60; i++)
         {
             yield return wait;
-            range.Encapsulate(head.InverseTransformPoint(tip.position));
+            front.Encapsulate(board.InverseTransformPoint(driver.position));
+            rear.Encapsulate(board.InverseTransformPoint(passenger.position));
+            if (tip != null && i == 30)
+                range.center = head.InverseTransformPoint(tip.position);
+            if (tip != null && i > 30)
+                range.Encapsulate(head.InverseTransformPoint(tip.position));
         }
         throttle = KeyCode.None;
+        Check(front.size.y > 0.002f && front.size.y < 0.03f && rear.size.y > 0.002f && rear.size.y < 0.03f,
+            "定速走行中も二人が軽く膝を曲げ伸ばしする");
+        if (tip == null)
+        {
+            Result += "対象外 計測できる長さの髪なし\n";
+            yield break;
+        }
         float mm = range.size.magnitude * 1000f;
         Check(p.transform.position.y > from.y + 2f && mm > 2f,
             "二人乗りで坂を定速走行中も毛先が揺れる " + mm.ToString("F1") + " mm");
@@ -143,7 +154,7 @@ public static class RideCheck
             ramp.size = new Vector3(8f, 1f, 12f);
             surface.transform.rotation = Quaternion.Euler(-14f, 0f, 0f);
             if (follower != null)
-                yield return CheckHair(p, follower, ramp, wait);
+                yield return CheckRideMotion(p, follower, ramp, wait);
             for (int i = 0; i < 3; i++)
             {
                 p.StopMovementImmediately();
