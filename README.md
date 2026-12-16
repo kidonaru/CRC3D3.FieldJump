@@ -45,6 +45,18 @@ CRC 3D 3 のフィールドで、ジャンプや電動キックボードでの�
 - `dotnet build -p:GameDir="D:\CRC 3D 3"` でビルドする。ゲーム本体の DLL を参照するため、`GameDir` または環境変数 `GAME_DIR` でゲームフォルダを指定する
 - ゲームを終了してから `dotnet build -p:GameDir="D:\CRC 3D 3" -p:Deploy=true` を実行すると、DLL が `BepInEx\plugins\CRC3D3.FieldJump\` にコピーされる
 
+### キックボードのモデルを変更する
+
+通常のビルドでは `Scooter.mesh.gz` を DLL に埋め込むため、Blender は不要です。
+
+形状や配色を変更するときは [tools/scooter.py](tools/scooter.py) を編集します。リポジトリ直下で Blender 5.1 を使って次のコマンドを実行し、DLL を再ビルドしてください。
+
+```powershell
+blender --background --factory-startup --python-exit-code 1 --python tools/scooter.py
+```
+
+ゲーム用の `Scooter.mesh.gz` と、形状を確認するための `obj/Scooter.blend` が生成されます。
+
 ### 走行の実機テスト
 
 既定のキー設定で三人称視点にし、手を離して徒歩で停止します。同行者は1人までにしてください。テスト中は一時的に広場に移動します。
