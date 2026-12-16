@@ -144,8 +144,8 @@ public static class RideCheck
     private static System.Collections.IEnumerator CheckDrift(PlayerMoveController p, ChaserMoveController follower,
         BoxCollider track, WaitForEndOfFrame wait)
     {
-        track.size = new Vector3(160f, 1f, 160f);
-        var start = track.transform.position + Vector3.back * 55f;
+        track.size = new Vector3(200f, 1f, 200f);
+        var start = track.transform.position + Vector3.back * 90f;
         p.StopMovementImmediately();
         p.SetPos(start + Vector3.up * 0.05f);
         if (follower != null)
@@ -160,11 +160,11 @@ public static class RideCheck
         throttle = KeyCode.W;
         if (!GameMain.ConfigManager.game.DefaultMoveRun)
             turn = KeyCode.LeftShift;
-        for (int i = 0; i < 190; i++) yield return wait;
+        for (int i = 0; i < 250; i++) yield return wait;
         float from = p.transform.position.z;
         for (int i = 0; i < 30; i++) yield return wait;
         float speed = (p.transform.position.z - from) * 2f;
-        Check(Mathf.Abs(speed - 30f) < 0.1f, "高速走行の最高速度 " + speed + " m/s");
+        Check(Mathf.Abs(speed - 40f) < 0.1f, "高速走行の最高速度 " + speed + " m/s");
 
         press = KeyCode.Space;
         for (int i = 0; i < 20 && p.transform.position.y < start.y + 0.1f; i++) yield return wait;
@@ -173,7 +173,7 @@ public static class RideCheck
         for (int i = 0; i < 12; i++) yield return wait;
         var flight = p.transform.position - takeoff;
         Check(p.transform.position.y > start.y + 0.1f && p.transform.forward.x > 0.4f &&
-            Mathf.Abs(flight.x) < 0.1f && flight.z > 5.8f, "空中で車体だけ右に向き、飛び出した方向と速度を保つ");
+            Mathf.Abs(flight.x) < 0.1f && flight.z > 7.8f, "空中で車体だけ右に向き、飛び出した方向と速度を保つ");
         for (int i = 0; i < 100 && p.transform.position.y > start.y + 0.02f; i++) yield return wait;
         var landing = p.transform.position;
         for (int i = 0; i < 10; i++) yield return wait;
@@ -196,7 +196,7 @@ public static class RideCheck
         throttle = turn = KeyCode.None;
     }
 
-    private static System.Collections.IEnumerator ApproachWall(PlayerMoveController p, ChaserMoveController follower,
+    private static System.Collections.IEnumerator StartDash(PlayerMoveController p, ChaserMoveController follower,
         Vector3 start, float angle, WaitForEndOfFrame wait)
     {
         p.StopMovementImmediately();
@@ -223,7 +223,7 @@ public static class RideCheck
         var start = center + Vector3.back * 12f;
         foreach (float angle in new[] { 30f, 0f })
         {
-            yield return ApproachWall(p, follower, start, angle, wait);
+            yield return StartDash(p, follower, start, angle, wait);
             for (int i = 0; i < 150 && p.transform.position.z < center.z - 0.35f; i++) yield return wait;
             var contact = p.transform.position;
             Check(contact.z > center.z - 0.4f && contact.z < center.z, "壁の手前で接触 " + angle + "度");
@@ -262,7 +262,7 @@ public static class RideCheck
         }
         wall.size = new Vector3(80f, 5f, 1f);
         start = center + Vector3.back * 67f;
-        yield return ApproachWall(p, follower, start, 15f, wait);
+        yield return StartDash(p, follower, start, 15f, wait);
         for (int i = 0; i < 250 && p.transform.position.z < center.z - 6f; i++) yield return wait;
         throttle = KeyCode.D;
         p.Camera.aroundAngle = new Vector2(0f, 12f);
@@ -274,7 +274,7 @@ public static class RideCheck
             p.transform.position.x > corner.x + 2f, "地上のドリフトで接触直後に壁から離れられる");
         throttle = turn = KeyCode.None;
 
-        yield return ApproachWall(p, follower, start, 0f, wait);
+        yield return StartDash(p, follower, start, 0f, wait);
         for (int i = 0; i < 250 && p.transform.position.z < center.z - 19f; i++) yield return wait;
         press = KeyCode.Space;
         for (int i = 0; i < 10; i++) yield return wait;
@@ -296,6 +296,41 @@ public static class RideCheck
         wall.enabled = false;
     }
 
+    private static System.Collections.IEnumerator CheckRamp(PlayerMoveController p, ChaserMoveController follower,
+        BoxCollider track, WaitForEndOfFrame wait)
+    {
+        var lip = track.transform.position;
+        track.center = new Vector3(0f, -0.5f, 25f);
+        track.size = new Vector3(8f, 1f, 50f);
+        var incline = new GameObject("RideCheckRamp") { layer = track.gameObject.layer };
+        incline.transform.SetParent(track.transform, false);
+        incline.transform.localRotation = Quaternion.Euler(-15f, 0f, 0f);
+        var ramp = incline.AddComponent<BoxCollider>();
+        ramp.center = new Vector3(0f, -0.5f, -50f);
+        ramp.size = new Vector3(8f, 1f, 100f);
+        foreach (float runup in new[] { 1.5f, 95f })
+        {
+            var start = lip - incline.transform.forward * runup;
+            yield return StartDash(p, follower, start, 0f, wait);
+            for (int i = 0; i < 300 && p.transform.position.z < lip.z; i++) yield return wait;
+            float peak = 0f;
+            for (int i = 0; i < 60; i++)
+            {
+                peak = Mathf.Max(peak, p.transform.position.y - lip.y);
+                yield return wait;
+            }
+            var end = p.transform.position - lip;
+            if (runup < 2f)
+                Check(end.z > 5f && peak < 0.05f, "低速で坂を越えると路面に沿って進む");
+            else
+                Check(peak > 1f && peak < 1.9f && end.z > 39f && Mathf.Abs(end.y) < 0.03f,
+                    "最高速で頂上から飛び出し、前進したまま着地する " + peak + " m");
+            throttle = turn = KeyCode.None;
+        }
+        ramp.enabled = false;
+        track.center = Vector3.down * 0.5f;
+    }
+
     private static System.Collections.IEnumerator CheckSlope(PlayerMoveController p, ChaserMoveController follower)
     {
         var surface = new GameObject("RideCheck") { layer = LayerMask.NameToLayer("BackGround") };
@@ -308,6 +343,7 @@ public static class RideCheck
             ramp.center = Vector3.down * 0.5f;
             yield return CheckDrift(p, follower, ramp, wait);
             yield return CheckWall(p, follower, surface, wait);
+            yield return CheckRamp(p, follower, ramp, wait);
             ramp.size = new Vector3(8f, 1f, 12f);
             surface.transform.rotation = Quaternion.Euler(-14f, 0f, 0f);
             if (follower != null)
@@ -381,8 +417,10 @@ public static class RideCheck
         var uphill = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
         var wait = new WaitForEndOfFrame();
         int ground = LayerMask.GetMask("BackGround");
-        foreach (bool runup in new[] { false, true })
+        foreach (int fps in new[] { 0, 30, 60, 120 })
         {
+            bool runup = fps != 0;
+            UnityEngine.Time.captureDeltaTime = runup ? 1f / fps : 1f / 60f;
             var start = runup ? crest - uphill * 7f - Vector3.up * 0.9544f : crest;
             p.StopMovementImmediately();
             p.SetPos(start);
@@ -407,7 +445,7 @@ public static class RideCheck
             bool tilted = false;
             if (runup)
                 throttle = KeyCode.W;
-            for (int i = 0; i < (runup ? 150 : 30); i++)
+            for (int i = 0; i < (runup ? fps * 3 : 30); i++)
             {
                 float z = Vector3.Dot(p.transform.position - crest, uphill);
                 if (z > -0.5f)
@@ -421,9 +459,13 @@ public static class RideCheck
             throttle = KeyCode.None;
             float moved = Vector3.Dot(p.transform.position - crest, uphill);
             Check(tilted && clear, "スケートパークの急坂で車体が傾き、車輪とデッキが路面に沈まない" +
-                (runup ? "（助走あり）" : "（停止時）"));
+                (runup ? "（助走あり " + fps + " fps）" : "（停止時）"));
             if (runup)
-                Check(moved > 1.25f && p.transform.position.y > 1.8f, "勢いを保って坂の上段に乗る");
+            {
+                Check(moved > 1.25f && p.transform.position.y > 2.1f, "スケートパークで頂上から自動で飛び出す " + fps + " fps");
+                if (follower != null)
+                    Check(RidingBehind(p, follower), "坂から飛び出しても二人乗りを維持");
+            }
             else
                 Check(moved < -0.3f && p.transform.forward.z > 0.99f, "頂上手前で停止すると坂を後退する");
         }
