@@ -24,6 +24,8 @@ namespace CRC3D3.FieldJump
         private float speed;
         private float travelYaw;
         private Vector3 moveDirection;
+        private Collider wall;
+        private Vector3 wallNormal;
         private float steer;
 
         internal Ride(PlayerMoveController player)
@@ -85,22 +87,50 @@ namespace CRC3D3.FieldJump
                 return Mathf.Abs(speed);
 
             var input = player.playerInput.MoveInput;
-            float turn = 0f;
-            float limit = TurnRate * dt;
+            var direction = Vector3.zero;
             if ((input.y > 0f || input.x != 0f) && player.Camera != null)
             {
                 var view = player.Camera.transform.forward;
                 view.y = 0f;
-                var direction = view * input.y + Vector3.Cross(Vector3.up, view) * input.x;
-                if (input.y < 0f)
-                    direction = -direction;
-                float angle = Vector3.SignedAngle(player.transform.forward, direction, Vector3.up);
-                turn = Mathf.Clamp(angle, -limit, limit);
-                player.SetRotation(Quaternion.AngleAxis(turn, Vector3.up) * player.transform.rotation);
+                direction = view * input.y + Vector3.Cross(Vector3.up, view) * input.x;
             }
 
             float yaw = player.transform.eulerAngles.y;
-            if (!airborne)
+            float limit = TurnRate * dt;
+            bool leaving = false;
+            if (wall != null)
+            {
+                var controller = player.CharacterController;
+                var ray = new Ray(controller.bounds.center, -wallNormal);
+                leaving = (input.y < 0f ? speed < 0f : speed > 0f) && Vector3.Dot(direction, wallNormal) > 0.01f;
+                if (leaving)
+                {
+                    var exit = direction * Mathf.Sign(speed);
+                    travelYaw = Mathf.MoveTowardsAngle(travelYaw, Mathf.Atan2(exit.x, exit.z) * Mathf.Rad2Deg, limit);
+                    if (Vector3.Dot(player.transform.forward, wallNormal) * Mathf.Sign(speed) >= 0f)
+                        wall = null;
+                }
+                else if (speed == 0f || !wall.Raycast(ray, out _, controller.radius + 2f * controller.skinWidth))
+                    wall = null;
+            }
+            float angle = 0f;
+            if (wall != null && !leaving)
+            {
+                speed = Mathf.MoveTowards(speed, 0f, (input.y * speed < 0f ? 24f : 2.5f) * dt);
+                angle = Mathf.DeltaAngle(yaw, travelYaw);
+            }
+            else if (direction != Vector3.zero)
+            {
+                angle = Vector3.SignedAngle(player.transform.forward, input.y < 0f ? -direction : direction, Vector3.up);
+            }
+            float turn = Mathf.Clamp(angle, -limit, limit);
+            if (turn != 0f)
+            {
+                player.SetRotation(Quaternion.AngleAxis(turn, Vector3.up) * player.transform.rotation);
+                yaw = player.transform.eulerAngles.y;
+            }
+
+            if (wall == null && !leaving && !airborne)
             {
                 if (input == Vector2.zero)
                 {
@@ -133,8 +163,9 @@ namespace CRC3D3.FieldJump
             return Mathf.Abs(speed);
         }
 
-        internal void HitWall(Vector3 normal)
+        internal void HitWall(ControllerColliderHit hit)
         {
+            var normal = hit.normal;
             if (moveDirection == Vector3.zero || Mathf.Abs(normal.y) > 0.3f)
                 return;
             normal.y = 0f;
@@ -145,12 +176,18 @@ namespace CRC3D3.FieldJump
 
             var tangent = Vector3.Cross(Vector3.up, normal);
             float along = Vector3.Dot(moveDirection, tangent);
+            float drift = Vector3.Dot(player.transform.forward, tangent) * 0.6f;
+            if (Mathf.Abs(drift) > Mathf.Abs(along) && (Mathf.Abs(along) < 0.1f || drift * along > 0f))
+                along = drift;
             if (Mathf.Abs(along) < 0.1f)
             {
+                wall = null;
                 speed = -Mathf.Sign(speed) * Mathf.Clamp((impact - 4f) * 0.15f, 0f, 2f);
                 return;
             }
 
+            wall = hit.collider;
+            wallNormal = normal;
             speed *= Mathf.Abs(along);
             moveDirection = tangent * Mathf.Sign(along);
             travelYaw = Mathf.Atan2(moveDirection.x, moveDirection.z) * Mathf.Rad2Deg;
