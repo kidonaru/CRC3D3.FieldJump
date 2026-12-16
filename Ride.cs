@@ -7,6 +7,8 @@ namespace CRC3D3.FieldJump
     internal sealed class Ride
     {
         private const float TopSpeed = 20f;
+        private const float ReverseSpeed = 3f;
+        private const float TurnRate = 180f;
         private const float ViewDistance = 5.5f;
         private const float ViewPitch = 12f;
         private readonly Scooter scooter;
@@ -81,17 +83,34 @@ namespace CRC3D3.FieldJump
             var input = player.playerInput.MoveInput;
             if (!airborne)
             {
-                float target = input.y < 0f ? -3f : input.y * (player.IsDush ? TopSpeed : 10f);
-                float acceleration = target * speed < 0f ? 24f : target == 0f ? 6f : 10f;
-                speed = Mathf.MoveTowards(speed, target, acceleration * dt);
-                steer = Mathf.MoveTowards(steer, input.x, 5f * dt);
-                float turn = steer * Mathf.Clamp(speed * 30f, -90f, 120f) * dt;
-                if (turn != 0f)
+                if (input == Vector2.zero)
                 {
-                    player.SetRotation(Quaternion.AngleAxis(turn, Vector3.up) * player.transform.rotation);
-                    if (player.isChasePlayerCamera && player.IsFieldCameraMode)
-                        player.Camera.aroundAngle += Vector2.right * turn;
+                    float gravity = player.gravity * scooter.Downhill;
+                    if (speed * gravity <= 0f)
+                        speed = Mathf.MoveTowards(speed, 0f, 6f * dt);
+                    speed = Mathf.Clamp(speed + gravity * dt, -ReverseSpeed, TopSpeed);
                 }
+                else
+                {
+                    float throttle = Mathf.Clamp01(input.magnitude);
+                    float target = input.y < 0f ? -ReverseSpeed : throttle * (player.IsDush ? TopSpeed : 10f);
+                    speed = Mathf.MoveTowards(speed, target, (target * speed < 0f ? 24f : 10f) * dt);
+                }
+
+                float turn = 0f;
+                float limit = TurnRate * dt;
+                if ((input.y > 0f || input.x != 0f) && player.Camera != null)
+                {
+                    var view = player.Camera.transform.forward;
+                    view.y = 0f;
+                    var direction = view * input.y + Vector3.Cross(Vector3.up, view) * input.x;
+                    if (input.y < 0f)
+                        direction = -direction;
+                    float angle = Vector3.SignedAngle(player.transform.forward, direction, Vector3.up);
+                    turn = Mathf.Clamp(angle, -limit, limit);
+                    player.SetRotation(Quaternion.AngleAxis(turn, Vector3.up) * player.transform.rotation);
+                }
+                steer = Mathf.MoveTowards(steer, turn / limit, 5f * dt);
             }
 
             var origin = player.transform.position;

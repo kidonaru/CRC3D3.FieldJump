@@ -14,6 +14,7 @@ namespace CRC3D3.FieldJump
         private readonly Transform steering, front, rear;
         private float pitch;
         internal Transform Root { get; }
+        internal float Downhill { get; private set; }
 
         static Scooter()
         {
@@ -111,6 +112,7 @@ namespace CRC3D3.FieldJump
                 float centerY = Mathf.Lerp(rearY, frontY, -rearZ / wheelbase);
                 lift = Mathf.Clamp(centerY - feet.y, 0f, .2f);
             }
+            Downhill = Mathf.Abs(targetPitch) < .5f ? 0f : Mathf.Sin(targetPitch * Mathf.Deg2Rad);
             pitch = Mathf.Lerp(pitch, targetPitch, 1f - Mathf.Exp(-24f * Time.deltaTime));
             Root.localRotation = Quaternion.Euler(pitch, 0f, roll);
             // 階段の角をまたぐ間は、両輪を結ぶカプセルでデッキの食い込みも防ぐ。
