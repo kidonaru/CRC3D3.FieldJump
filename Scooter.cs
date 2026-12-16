@@ -97,31 +97,44 @@ namespace CRC3D3.FieldJump
             var player = Root.parent;
             var feet = player.position;
             var forward = player.forward;
-            float frontZ = steering.localPosition.z + front.localPosition.z;
-            float rearZ = rear.localPosition.z;
-            float frontReach = frontZ + .2f;
-            float rearReach = -rearZ + .2f;
             float targetPitch = 0f;
             float lift = 0f;
-            if (floor != null &&
-                floor.Find(feet + forward * frontZ, frontReach, frontReach, out float frontY) &&
-                floor.Find(feet + forward * rearZ, rearReach, rearReach, out float rearY))
+            float clearance = 0f;
+            if (floor != null)
             {
-                float wheelbase = frontZ - rearZ;
-                targetPitch = Mathf.Clamp(-Mathf.Atan2(frontY - rearY, wheelbase) * Mathf.Rad2Deg, -45f, 45f);
-                float centerY = Mathf.Lerp(rearY, frontY, -rearZ / wheelbase);
-                lift = Mathf.Clamp(centerY - feet.y, 0f, .2f);
+                (float z, float y) Support(float z, float above)
+                {
+                    float below = Mathf.Abs(z) + .2f;
+                    if (floor.Find(feet + forward * z, above, below, out float y))
+                        return (z, y);
+                    z *= .5f;
+                    return floor.Find(feet + forward * z, above, below, out y) ? (z, y) : (0f, feet.y);
+                }
+
+                float frontZ = steering.localPosition.z + front.localPosition.z;
+                var back = Support(rear.localPosition.z, -rear.localPosition.z + .2f);
+                var nose = Support(frontZ, back.y < feet.y - .01f ? 1f : frontZ + .2f);
+                if (nose.z > back.z)
+                {
+                    float slope = (nose.y - back.y) / (nose.z - back.z);
+                    targetPitch = Mathf.Clamp(-Mathf.Atan(slope) * Mathf.Rad2Deg, -45f, 45f);
+                    lift = Mathf.Clamp(back.y - back.z * slope - feet.y, 0f, .2f);
+                    clearance = .25f + Mathf.Max(0f, Mathf.Max(nose.y, back.y) - feet.y);
+                    if (nose.z < frontZ && slope > 0f)
+                        clearance = Mathf.Max(clearance, 1f);
+                }
             }
             Downhill = Mathf.Abs(targetPitch) < .5f ? 0f : Mathf.Sin(targetPitch * Mathf.Deg2Rad);
             pitch = Mathf.Lerp(pitch, targetPitch, 1f - Mathf.Exp(-24f * Time.deltaTime));
             Root.localRotation = Quaternion.Euler(pitch, 0f, roll);
             // 階段の角をまたぐ間は、両輪を結ぶカプセルでデッキの食い込みも防ぐ。
-            if (targetPitch != 0f || lift > 0f)
+            if (clearance > 0f && (targetPitch != 0f || Mathf.Abs(pitch) > .01f || lift > 0f))
             {
-                const float clearance = .25f;
+                clearance += Root.position.y + Radius - Mathf.Min(front.position.y, rear.position.y);
                 var offset = feet - Root.position + Vector3.up * clearance;
                 if (Physics.CapsuleCast(front.position + offset, rear.position + offset, Radius,
-                    Vector3.down, out var hit, clearance, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore))
+                    Vector3.down, out var hit, clearance, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore)
+                    && hit.distance > 0f)
                     lift = Mathf.Max(lift, clearance - hit.distance);
             }
             Root.localPosition = Vector3.up * lift;

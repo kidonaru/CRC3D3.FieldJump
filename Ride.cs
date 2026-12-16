@@ -166,7 +166,8 @@ namespace CRC3D3.FieldJump
         internal void HitWall(ControllerColliderHit hit)
         {
             var normal = hit.normal;
-            if (moveDirection == Vector3.zero || Mathf.Abs(normal.y) > 0.3f)
+            if (moveDirection == Vector3.zero || hit.moveDirection.y < -0.5f ||
+                normal.y < -0.3f || normal.y >= Mathf.Cos(player.CharacterController.slopeLimit * Mathf.Deg2Rad))
                 return;
             normal.y = 0f;
             normal.Normalize();
