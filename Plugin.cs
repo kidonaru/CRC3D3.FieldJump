@@ -281,6 +281,7 @@ namespace CRC3D3.FieldJump
                 return;
             }
             horizontalVelocity = Vector3.zero;
+            UpdateSkirt(false);
             Ride = new Ride(player);
         }
 
@@ -307,10 +308,10 @@ namespace CRC3D3.FieldJump
                 owner.StopMovementImmediately();
         }
 
-        internal void UpdateSkirt(bool enabled, bool passenger = false)
+        internal void UpdateSkirt(bool enabled)
         {
-            bool active = enabled && owner != null && owner.maid != null && owner.maid.body0 != null &&
-                (passenger || Ride != null || phase != Phase.Ground || (owner.IsMove && IsDashing(owner)));
+            bool active = enabled && Ride == null && owner != null && owner.maid != null && owner.maid.body0 != null &&
+                (phase != Phase.Ground || (owner.IsMove && IsDashing(owner)));
             if (active == reducingSway)
                 return;
 

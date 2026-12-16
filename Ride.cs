@@ -13,8 +13,8 @@ namespace CRC3D3.FieldJump
         private readonly PlayerMoveController player;
         private readonly CameraMain camera;
         private readonly float initialDistance, initialPitch;
-        private readonly RideHair hair;
-        private RideHair passengerHair;
+        private readonly RideWind wind;
+        private RideWind passengerWind;
         private RidePose pose;
         private RidePose passengerPose;
         internal ChaserMoveController Passenger { get; private set; }
@@ -36,7 +36,7 @@ namespace CRC3D3.FieldJump
                 camera.aroundAngle = new Vector2(camera.aroundAngle.x, ViewPitch);
             }
             scooter = new Scooter(player.transform);
-            hair = new RideHair(player.maid);
+            wind = new RideWind(player.maid);
         }
 
         private bool CanBoard(ChaserMoveController chaser) =>
@@ -52,14 +52,11 @@ namespace CRC3D3.FieldJump
                 if (!CanBoard(chaser))
                     continue;
                 if (chaser.TryGetComponent<Jump>(out var jump))
-                {
                     jump.ResetMotion();
-                    jump.UpdateSkirt(Plugin.ReduceSkirtSway, passenger: true);
-                }
                 chaser.StopMovementImmediately();
                 chaser.SetMoveState(BaseMoveController.MoveState.Idle);
                 Passenger = chaser;
-                passengerHair = new RideHair(chaser.maid);
+                passengerWind = new RideWind(chaser.maid);
                 scooter.SetTandem(true);
                 return;
             }
@@ -69,10 +66,8 @@ namespace CRC3D3.FieldJump
         {
             passengerPose?.Restore();
             passengerPose = null;
-            passengerHair?.Restore();
-            passengerHair = null;
-            if (Passenger != null && Passenger.TryGetComponent<Jump>(out var jump))
-                jump.UpdateSkirt(false);
+            passengerWind?.Restore();
+            passengerWind = null;
             Passenger = null;
             scooter.SetTandem(false);
         }
@@ -146,7 +141,7 @@ namespace CRC3D3.FieldJump
         internal void Destroy()
         {
             pose?.Restore();
-            hair.Restore();
+            wind.Restore();
             if (!(Passenger is null))
                 DropPassenger();
             scooter.Destroy();
@@ -158,15 +153,14 @@ namespace CRC3D3.FieldJump
                 camera.aroundAngle = new Vector2(camera.aroundAngle.x, initialPitch);
         }
 
-        private sealed class RideHair
+        private sealed class RideWind
         {
-            private const float Inertia = 0.35f;
-            private const float Wind = 1.5f;
             private readonly Transform anchor;
-            private readonly List<(MagicaCloth2DynamicBoneController bone, float wind)> originals =
-                new List<(MagicaCloth2DynamicBoneController, float)>();
+            private readonly List<(IAnchorInertiaSwitchable bone, MagicaCloth2.MagicaCloth cloth,
+                float original, float wind, float? inertia)> originals =
+                new List<(IAnchorInertiaSwitchable, MagicaCloth2.MagicaCloth, float, float, float?)>();
 
-            internal RideHair(Maid maid)
+            internal RideWind(Maid maid)
             {
                 if (maid == null || maid.body0 == null)
                     return;
@@ -177,31 +171,50 @@ namespace CRC3D3.FieldJump
                         (hair.mpn != MPN.hairf && hair.mpn != MPN.hairr && hair.mpn != MPN.hairt && hair.mpn != MPN.hairs))
                         continue;
                     var bone = hair.MagicaCloth2Controller;
-                    if (bone == null || !bone.IsInitialized || bone.Cloth == null ||
-                        !bone.Cloth.isActiveAndEnabled || bone.IsAnchorInertiaChanged)
-                        continue;
-                    var wind = bone.Cloth.SerializeData.wind;
-                    originals.Add((bone, wind.movingWind));
-                    wind.movingWind = Mathf.Max(wind.movingWind, Wind);
                     // 乗員を基準にすると、高速移動が髪の瞬間移動と判定されなくなる。
-                    bone.ChangeInertia(Inertia, anchor);
+                    if (bone != null && bone.IsInitialized)
+                        Apply(bone, bone.Cloth, wind: 1.5f, inertia: 0.35f);
                 }
+                foreach (var skirt in maid.body0.GetComponentsInChildren<DynamicSkirtBone>())
+                {
+                    if (!skirt.isActiveAndEnabled || skirt.NowPhysicsType != DynamicSkirtBone.SkirtPhysicType.CRC)
+                        continue;
+                    var bone = skirt.DynamicCRCSkirtBone;
+                    if (bone != null)
+                        Apply(bone, bone.MagicaBoneCloth2, wind: 5f, inertia: Plugin.ReduceSkirtSway ? 0.08f : (float?)null);
+                }
+            }
+
+            private void Apply(IAnchorInertiaSwitchable bone, MagicaCloth2.MagicaCloth cloth, float wind, float? inertia)
+            {
+                if (cloth == null || !cloth.isActiveAndEnabled || bone.IsAnchorInertiaChanged)
+                    return;
+                var settings = cloth.SerializeData.wind;
+                if (!inertia.HasValue && settings.movingWind >= wind)
+                    return;
+                originals.Add((bone, cloth, settings.movingWind, wind, inertia));
+                settings.movingWind = Mathf.Max(settings.movingWind, wind);
+                if (inertia.HasValue)
+                    bone.ChangeInertia(inertia.Value, anchor);
+                else
+                    cloth.SetParameterChange();
             }
 
             internal void Restore()
             {
-                foreach (var (bone, wind) in originals)
+                foreach (var (bone, cloth, original, wind, inertia) in originals)
                 {
-                    if (!bone.IsInitialized || bone.Cloth == null)
+                    if (cloth == null || bone is MagicaCloth2DynamicBoneController hair && !hair.IsInitialized)
                         continue;
-                    var data = bone.Cloth.SerializeData;
-                    if (wind < Wind && data.wind.movingWind == Wind)
-                        data.wind.movingWind = wind;
-                    if (bone.IsAnchorInertiaChanged && bone.TempAnchorInertiaValue == Inertia &&
+                    var data = cloth.SerializeData;
+                    bool restoreWind = original < wind && data.wind.movingWind == wind;
+                    if (restoreWind)
+                        data.wind.movingWind = original;
+                    if (inertia.HasValue && bone.IsAnchorInertiaChanged && bone.TempAnchorInertiaValue == inertia.Value &&
                         data.inertiaConstraint.anchor == anchor)
                         bone.RevertInertia();
-                    else
-                        bone.Cloth.SetParameterChange();
+                    else if (restoreWind)
+                        cloth.SetParameterChange();
                 }
             }
         }
