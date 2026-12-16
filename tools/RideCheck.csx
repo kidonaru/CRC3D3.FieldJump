@@ -196,6 +196,58 @@ public static class RideCheck
         throttle = turn = KeyCode.None;
     }
 
+    private static System.Collections.IEnumerator CheckWall(PlayerMoveController p, ChaserMoveController follower,
+        GameObject surface, WaitForEndOfFrame wait)
+    {
+        var wall = surface.AddComponent<BoxCollider>();
+        wall.size = new Vector3(80f, 5f, 1f);
+        wall.center = new Vector3(0f, 2.5f, 0.5f);
+        var center = surface.transform.position;
+        var start = center + Vector3.back * 12f;
+        foreach (float angle in new[] { 30f, 0f })
+        {
+            p.StopMovementImmediately();
+            p.SetPos(start + Vector3.up * 0.05f);
+            if (follower != null)
+                follower.SetPos(start + Vector3.left * 2f);
+            p.Camera.aroundAngle = new Vector2(angle, 12f);
+            yield return wait;
+            press = KeyCode.B;
+            yield return wait;
+            yield return wait;
+            throttle = KeyCode.W;
+            if (!GameMain.ConfigManager.game.DefaultMoveRun)
+                turn = KeyCode.LeftShift;
+            for (int i = 0; i < 150 && p.transform.position.z < center.z - 0.35f; i++) yield return wait;
+            var contact = p.transform.position;
+            Check(contact.z > center.z - 0.4f && contact.z < center.z, "壁の手前で接触 " + angle + "度");
+            if (angle != 0f)
+            {
+                for (int i = 0; i < 12; i++) yield return wait;
+                var slide = p.transform.position - contact;
+                Check(slide.x > 1.3f && slide.x < 2.2f && Mathf.Abs(slide.z) < 0.05f,
+                    "斜めに当たると壁沿いの勢いを保つ");
+            }
+            else
+            {
+                float rebound = 0f;
+                for (int i = 0; i < 12; i++)
+                {
+                    yield return wait;
+                    rebound = Mathf.Max(rebound, contact.z - p.transform.position.z);
+                }
+                Check(rebound > 0.02f && rebound < 0.25f, "正面衝突では軽く跳ね返る");
+                for (int i = 0; i < 30; i++) yield return wait;
+                var stopped = p.transform.position;
+                for (int i = 0; i < 20; i++) yield return wait;
+                Check(Vector3.Distance(stopped, contact) < 0.03f &&
+                    Vector3.Distance(p.transform.position, stopped) < 0.005f, "壁を押し続けても跳ね続けない");
+            }
+            throttle = turn = KeyCode.None;
+        }
+        wall.enabled = false;
+    }
+
     private static System.Collections.IEnumerator CheckSlope(PlayerMoveController p, ChaserMoveController follower)
     {
         var surface = new GameObject("RideCheck") { layer = LayerMask.NameToLayer("BackGround") };
@@ -207,6 +259,7 @@ public static class RideCheck
             var ramp = surface.AddComponent<BoxCollider>();
             ramp.center = Vector3.down * 0.5f;
             yield return CheckDrift(p, follower, ramp, wait);
+            yield return CheckWall(p, follower, surface, wait);
             ramp.size = new Vector3(8f, 1f, 12f);
             surface.transform.rotation = Quaternion.Euler(-14f, 0f, 0f);
             if (follower != null)
