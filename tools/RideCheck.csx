@@ -169,6 +169,23 @@ public static class RideCheck
                 float pitch = Mathf.Asin(board.forward.y) * Mathf.Rad2Deg;
                 Check(Mathf.Abs(pitch - (1 - i) * 14f) < 1f && p.transform.up.y > 0.999f,
                     "坂の向きに合わせて車体だけが傾く " + pitch);
+                if (i == 0)
+                {
+                    throttle = KeyCode.W;
+                    for (int j = 0; j < 18; j++) yield return wait;
+                    throttle = KeyCode.None;
+                    float release = p.transform.position.z;
+                    float peak = release;
+                    for (int j = 0; j < 90; j++)
+                    {
+                        yield return wait;
+                        peak = Mathf.Max(peak, p.transform.position.z);
+                    }
+                    Check(peak > release + 0.1f && p.transform.position.z < peak - 0.3f &&
+                        p.transform.forward.z > 0.99f, "上り坂で惰性が尽きると前を向いたまま後退");
+                }
+                if (i == 1)
+                    Check(Mathf.Abs(p.transform.position.x - center.x) < 0.01f, "坂を横に向いたまま停止");
             }
 
             ramp.enabled = false;
@@ -186,7 +203,8 @@ public static class RideCheck
             Check(scooter.forward.y < -0.3f &&
                 (follower == null || follower.transform.position.y > p.transform.position.y + 0.1f),
                 "下り階段で前輪が下がり、後席も傾く");
-            var edge = center + new Vector3(0f, 0.2f, 0.2f);
+            int stepIndex = Mathf.RoundToInt((scooter.position.z - center.z + 0.2f) / 0.4f);
+            var edge = center + new Vector3(0f, stepIndex * 0.2f, stepIndex * 0.4f - 0.2f);
             Check(Vector3.Dot(scooter.up, edge - scooter.position) < 0.02f, "車輪の間の段の角を越える");
             press = KeyCode.Space;
             for (int i = 0; i < 30; i++) yield return wait;
@@ -247,10 +265,18 @@ public static class RideCheck
             for (int i = 0; i < 24; i++) yield return null;
             float moved = Vector3.Dot(p.transform.position - start, forward);
             Check(moved > 0.3f, "前進 " + moved);
+            p.Camera.aroundAngle = new Vector2(0f, 12f);
+            for (int i = 0; i < 14; i++) yield return null;
+            var straight = p.transform.position;
+            for (int i = 0; i < 6; i++) yield return null;
+            var travel = p.transform.position - straight;
+            Check(travel.z > 0.3f && Mathf.Abs(travel.x) < 0.05f, "前進中にカメラを回すと進路が変わる");
+            forward = p.transform.forward;
             turn = KeyCode.D;
             for (int i = 0; i < 18; i++) yield return null;
             float yaw = Vector3.SignedAngle(forward, p.transform.forward, Vector3.up);
-            Check(yaw > 5f && yaw < 60f, "右旋回 " + yaw);
+            Check(yaw > 5f && yaw < 60f && Mathf.Abs(Mathf.DeltaAngle(0f, p.Camera.aroundAngle.x)) < 1f,
+                "カメラを回さず右斜めに旋回 " + yaw);
             if (follower != null)
             {
                 yield return new WaitForEndOfFrame();
@@ -266,6 +292,9 @@ public static class RideCheck
             Check(Vector3.Dot(p.transform.position - before, forward) < -0.2f, "後退");
             throttle = KeyCode.None;
             for (int i = 0; i < 40; i++) yield return null;
+            before = p.transform.position;
+            for (int i = 0; i < 20; i++) yield return null;
+            Check(Vector3.Distance(p.transform.position, before) < 0.01f, "平地で停止を維持");
             yield return CheckJump(p, 1, 1, "乗車ジャンプと着地");
             yield return CheckJump(p, 3, 2, "乗車中は二段まで", follower);
             yield return CheckJump(p, 2, 2, "着地後に再び二段ジャンプ");
