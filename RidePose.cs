@@ -24,12 +24,23 @@ namespace CRC3D3.FieldJump
             internal float LegLength => Vector3.Distance(thigh.position, calf.position)
                 + Vector3.Distance(calf.position, foot.position);
 
-            internal void Apply(Transform board, Quaternion bar)
+            internal void Apply(Transform board, Quaternion bar, RidePose rider)
             {
-                var ankle = new Vector3(sign * 0.025f, 0.24f, sign < 0 ? 0.085f : -0.215f);
+                var ankle = new Vector3(sign * 0.025f, rider.ankleHeight,
+                    rider.offset + (sign < 0 ? 0.085f : -0.215f));
                 Reach(thigh, calf, foot, board.TransformPoint(ankle),
                     board.TransformDirection(sign * 0.2f, 0f, 1f));
-                foot.rotation = board.rotation * Quaternion.Euler(0f, 90f + sign * 8f, 90f);
+                foot.rotation = board.rotation * Quaternion.Euler(rider.footPitch, sign * 8f, 0f)
+                    * Quaternion.Euler(0f, 90f, 90f);
+
+                if (rider.driver != null)
+                {
+                    var back = rider.driver.spine.position + board.TransformDirection(sign * 0.1f, 0.05f, -0.105f);
+                    Reach(arm, forearm, hand, back, board.TransformDirection(sign * 0.75f, -1f, -0.2f));
+                    hand.rotation = board.rotation * Quaternion.AngleAxis(sign * 12f, Vector3.forward)
+                        * Quaternion.LookRotation(Vector3.left, Vector3.forward);
+                    return;
+                }
 
                 var wrist = new Vector3(0f, 1.23f, 0.42f) + bar * new Vector3(sign * 0.22f, 0.035f, -0.079f);
                 Reach(arm, forearm, hand, board.TransformPoint(wrist),
@@ -56,6 +67,8 @@ namespace CRC3D3.FieldJump
         }
 
         internal Transform Root { get; }
+        private readonly RidePose driver;
+        private readonly float offset, ankleHeight, footPitch;
         private readonly Transform hips, pelvis, spine, neck, head;
         private readonly Side left, right;
         private readonly List<Transform> joints = new List<Transform>();
@@ -64,9 +77,13 @@ namespace CRC3D3.FieldJump
         private Vector3 position;
         private bool applied;
 
-        internal RidePose(Transform root)
+        internal RidePose(Transform root, RidePose driver = null, bool highHeels = false)
         {
             Root = root;
+            this.driver = driver;
+            offset = driver == null ? 0f : -Scooter.Extension;
+            ankleHeight = highHeels ? 0.264f : 0.24f;
+            footPitch = highHeels ? 25f : 0f;
             var bones = root.GetComponentsInChildren<Transform>(true);
             Transform Find(string name)
             {
@@ -79,14 +96,15 @@ namespace CRC3D3.FieldJump
             {
                 Transform FindSide(string name) => Find((sign < 0 ? " L " : " R ") + name);
                 fixedPose.Add((FindSide("Clavicle"), Quaternion.Euler(0f, sign * 90f, 160f)));
+                float grip = driver == null ? 1f : 0.18f;
                 for (int i = 0; i <= 4; i++)
                 {
                     string finger = "Finger" + i;
                     fixedPose.Add((FindSide(finger), i == 0
                         ? Quaternion.Euler(-sign * 67f, sign * 68f, -55f)
-                        : Quaternion.Euler(0f, 0f, -72f)));
-                    fixedPose.Add((FindSide(finger + "1"), Quaternion.Euler(0f, 0f, i == 0 ? -24f : -78f)));
-                    fixedPose.Add((FindSide(finger + "2"), Quaternion.Euler(0f, 0f, i == 0 ? -32f : -50f)));
+                        : Quaternion.Euler(0f, 0f, -72f * grip)));
+                    fixedPose.Add((FindSide(finger + "1"), Quaternion.Euler(0f, 0f, i == 0 ? -24f : -78f * grip)));
+                    fixedPose.Add((FindSide(finger + "2"), Quaternion.Euler(0f, 0f, i == 0 ? -32f : -50f * grip)));
                 }
                 return new Side(sign, FindSide);
             }
@@ -117,12 +135,14 @@ namespace CRC3D3.FieldJump
             position = hips.localPosition;
             applied = true;
 
-            float height = 0.24f + left.LegLength - 0.05f - speed * 0.035f - crouch * 0.135f;
-            hips.position = board.TransformPoint(steer * 0.02f, height, -0.055f - crouch * 0.055f);
+            float height = ankleHeight + left.LegLength - 0.05f - speed * 0.035f - crouch * 0.135f;
+            hips.position = board.TransformPoint(steer * 0.02f, height, offset - 0.055f - crouch * 0.055f);
             hips.rotation = board.rotation * Quaternion.Euler(-90f, 0f, 90f);
             var upright = board.rotation * Quaternion.Euler(0f, -90f, -90f);
             pelvis.rotation = board.rotation * Quaternion.Euler(0f, -72f, -90f);
             float lean = 10f + speed * 11f + crouch * 10f;
+            if (driver != null)
+                lean += 12f;
             spine.rotation = board.rotation * Quaternion.Euler(lean, steer * 10f, -steer * 4f)
                 * Quaternion.Euler(0f, -90f, -94f);
             foreach (var pose in fixedPose)
@@ -131,8 +151,8 @@ namespace CRC3D3.FieldJump
             head.rotation = board.rotation * Quaternion.Euler(8f + lean * 0.15f, steer * 18f, 0f)
                 * Quaternion.Euler(0f, -90f, -90f);
             var bar = Quaternion.Euler(0f, steer * 14f, 0f);
-            left.Apply(board, bar);
-            right.Apply(board, bar);
+            left.Apply(board, bar, this);
+            right.Apply(board, bar, this);
         }
 
         internal void Restore()

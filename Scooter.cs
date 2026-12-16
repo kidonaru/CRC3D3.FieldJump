@@ -8,7 +8,9 @@ namespace CRC3D3.FieldJump
     {
         private const float Radius = .12f;
         private static readonly Material paint;
-        private static readonly Mesh body, fork, wheel;
+        private const float RearZ = -.49f;
+        internal const float Extension = .494f;
+        private static readonly Mesh body, fork, wheel, tandemBody;
         private readonly Transform steering, front, rear;
         internal Transform Root { get; }
 
@@ -34,6 +36,7 @@ namespace CRC3D3.FieldJump
             body = ReadMesh(reader);
             fork = ReadMesh(reader);
             wheel = ReadMesh(reader);
+            tandemBody = ReadMesh(reader);
         }
 
         private static Mesh ReadMesh(BinaryReader reader)
@@ -66,7 +69,15 @@ namespace CRC3D3.FieldJump
             Root = Part("Scooter", body, player, 0, 0);
             steering = Part("Steering", fork, Root, 0, .42f);
             front = Part("Wheel", wheel, steering, Radius, .055f);
-            rear = Part("Wheel", wheel, Root, Radius, -.49f);
+            rear = Part("Wheel", wheel, Root, Radius, RearZ);
+        }
+
+        internal void SetTandem(bool tandem)
+        {
+            if (Root == null)
+                return;
+            Root.GetComponent<MeshFilter>().sharedMesh = tandem ? tandemBody : body;
+            rear.localPosition = new Vector3(0, Radius, tandem ? RearZ - Extension : RearZ);
         }
 
         private static Transform Part(string name, Mesh mesh, Transform parent, float y, float z)

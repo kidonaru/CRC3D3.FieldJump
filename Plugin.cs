@@ -14,6 +14,7 @@ namespace CRC3D3.FieldJump
     {
         private static ConfigEntry<KeyCode> jumpKey;
         private static ConfigEntry<KeyCode> rideKey;
+        private static ConfigEntry<KeyCode> passengerKey;
         private static ConfigEntry<float> height;
         private static ConfigEntry<bool> adjustFollow;
         private static ConfigEntry<float> warpDistance;
@@ -21,11 +22,13 @@ namespace CRC3D3.FieldJump
         private static ConfigEntry<bool> avoidWalls;
 
         internal static bool AvoidWalls => avoidWalls.Value;
+        internal static bool ReduceSkirtSway => reduceSkirtSway.Value;
 
         private void Awake()
         {
             jumpKey = Config.Bind("Input", "Jump", KeyCode.Space, "フィールドでジャンプするキー");
             rideKey = Config.Bind("Input", "Ride", KeyCode.B, "フィールドで電動キックボードに乗り降りするキー");
+            passengerKey = Config.Bind("Input", "Passenger", KeyCode.Q, "同行メイドをキックボードの後ろに乗せる・降ろすキー");
             reduceSkirtSway = Config.Bind("Motion", "ReduceSkirtSway", true,
                 "ジャンプ中、ダッシュ中、乗車中にスカートの揺れを抑える");
             height = Config.Bind("Jump", "Height", 1.8f, new ConfigDescription(
@@ -44,7 +47,7 @@ namespace CRC3D3.FieldJump
             player.inputEnabled && !player.IsInputLocked && !player.IsMoveSuppressed &&
             player.playerInput.currentMode == PlayerInput.Mode.Move && !player.IsStartEvent;
 
-        private static bool CanUseField(BaseMoveController actor, PlayerMoveController player) =>
+        internal static bool CanUseField(BaseMoveController actor, PlayerMoveController player) =>
             player != null && actor.CharacterController.enabled && !actor.IsHoldingNow &&
             (actor.CurrentMoveState == BaseMoveController.MoveState.Idle ||
              (actor is ChaserMoveController && actor.CurrentMoveState == BaseMoveController.MoveState.Chase)) &&
@@ -62,8 +65,26 @@ namespace CRC3D3.FieldJump
                 jump.Dismount();
                 return true;
             }
-            ___m_ForwardSpeed = jump.Ride.Drive(player, jump.InFlight);
+            ___m_ForwardSpeed = jump.Ride.Drive(jump.InFlight);
             return false;
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(ChaserMoveController), "Update")]
+        private static bool FollowOnFoot(ChaserMoveController __instance)
+        {
+            var player = __instance.Target;
+            return player == null || !player.TryGetComponent<Jump>(out var jump) ||
+                jump.Ride?.Passenger != __instance;
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(CRC.InputManager), nameof(CRC.InputManager.GetKeyDown))]
+        private static bool AllowWalkToggle(CRC.VirtualKeyCode virtualKeyCode)
+        {
+            if (virtualKeyCode != CRC.VirtualKeyCode.ToggleWalkTogetherType ||
+                !CRC.InputManager.KeyCodeTable.TryGetValue(virtualKeyCode, out var key) || key != passengerKey.Value)
+                return true;
+            var player = PlayerMoveController.Instance;
+            return player == null || !player.TryGetComponent<Jump>(out var jump) || jump.Ride == null;
         }
 
         [HarmonyPrefix, HarmonyPatch("SetFootGround")]
@@ -100,9 +121,14 @@ namespace CRC3D3.FieldJump
 
                 bool pressed = chaser == null && canMove && Scourt.Utility.InputUtility.GetKeyDown(jumpKey.Value);
                 jump.Step(actor, pressed, height.Value);
-                if (chaser == null && canMove && !player.IsSetMovePoint && Scourt.Utility.InputUtility.GetKeyDown(rideKey.Value))
-                    jump.ToggleRide(player);
-                jump.UpdateSkirt(reduceSkirtSway.Value);
+                if (chaser == null && canMove && !player.IsSetMovePoint)
+                {
+                    if (Scourt.Utility.InputUtility.GetKeyDown(rideKey.Value))
+                        jump.ToggleRide(player);
+                    else if (jump.Ride != null && Scourt.Utility.InputUtility.GetKeyDown(passengerKey.Value))
+                        jump.TogglePassenger();
+                }
+                jump.UpdateSkirt(ReduceSkirtSway);
             }
             return false;
         }
@@ -258,6 +284,19 @@ namespace CRC3D3.FieldJump
             Ride = new Ride(player);
         }
 
+        internal void TogglePassenger()
+        {
+            if (phase != Phase.Ground)
+                return;
+            if (Ride.Passenger == null)
+                Ride.BoardPassenger();
+            else
+            {
+                TryBringNear(Ride.Passenger);
+                Ride.DropPassenger();
+            }
+        }
+
         internal void Dismount()
         {
             if (Ride == null)
@@ -268,10 +307,10 @@ namespace CRC3D3.FieldJump
                 owner.StopMovementImmediately();
         }
 
-        internal void UpdateSkirt(bool enabled)
+        internal void UpdateSkirt(bool enabled, bool passenger = false)
         {
-            bool active = enabled && owner.maid != null && owner.maid.body0 != null &&
-                (Ride != null || phase != Phase.Ground || (owner.IsMove && IsDashing(owner)));
+            bool active = enabled && owner != null && owner.maid != null && owner.maid.body0 != null &&
+                (passenger || Ride != null || phase != Phase.Ground || (owner.IsMove && IsDashing(owner)));
             if (active == reducingSway)
                 return;
 

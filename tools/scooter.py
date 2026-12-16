@@ -156,31 +156,32 @@ def hub(s, y):
     axle(steel, s*75, y, 120, 4, 2, 6)
 
 
-def deck():
-    box(carbon, (0, -15, 88), (206, 658, 46), 20)
-    box(white, (0, -15, 107), (220, 670, 55), 22)
-    box(black, (0, -15, 134), (200, 647, 10), 4)
-    for i in range(-15, 16):
+def deck(extra=0):
+    center = -15 - extra/2
+    box(carbon, (0, center, 88), (206, 658+extra, 46), 20)
+    box(white, (0, center, 107), (220, 670+extra, 55), 22)
+    box(black, (0, center, 134), (200, 647+extra, 10), 4)
+    for i in range(-15-extra//19, 16):
         for s in (-1, 1):
             tube(tread, 1.7, (0, i*19, 139), (s*87, i*19-14, 139), n=5)
     for s in (-1, 1):
-        box(carbon, (s*109, -14, 106), (5, 588, 29), 2)
-        box(mint, (s*112, 55, 104), (3, 420, 8), 1)
+        box(carbon, (s*109, -14-extra/2, 106), (5, 588+extra, 29), 2)
+        box(mint, (s*112, 55-extra/2, 104), (3, 420+extra, 8), 1)
         for i in range(3):
-            box(mint, (s*112, -191-i*26, 106), (3, 15, 21), pitch=-28)
-        for y in (-285, 267):
+            box(mint, (s*112, -191-extra-i*26, 106), (3, 15, 21), pitch=-28)
+        for y in (-285-extra, 267):
             axle(steel, s*112, y, 106, 6, 4, 8)
             axle(black, s*114, y, 106, 3, 2, 6)
             tube(slate, 5, (s*83, y, 137), (s*83, y, 141), n=8)
-        box(slate, (s*55, -395, 113), (24, 201, 34), 9, -4)
-        box(carbon, (s*55, -422, 130), (26, 82, 14), 6, -4)
-        hub(s, -490)
-        tube(steel, 5, (s*55, -490, 127), (s*40, -559, 232))
-        box(orange, (s*43, -439, 150), (18, 35, 30), 6, 27)
-    fender(-490, -56, 82, carbon)
-    box(white, (0, -595, 214), (82, 24, 36), 10, 42)
-    box(black, (0, -603, 223), (74, 13, 28), 6, 42)
-    box(red, (0, -607, 228), (63, 9, 18), 4, 42)
+        box(slate, (s*55, -395-extra, 113), (24, 201, 34), 9, -4)
+        box(carbon, (s*55, -422-extra, 130), (26, 82, 14), 6, -4)
+        hub(s, -490-extra)
+        tube(steel, 5, (s*55, -490-extra, 127), (s*40, -559-extra, 232))
+        box(orange, (s*43, -439-extra, 150), (18, 35, 30), 6, 27)
+    fender(-490-extra, -56, 82, carbon)
+    box(white, (0, -595-extra, 214), (82, 24, 36), 10, 42)
+    box(black, (0, -603-extra, 223), (74, 13, 28), 6, 42)
+    box(red, (0, -607-extra, 228), (63, 9, 18), 4, 42)
     box(white, (0, 319, 222), (74, 57, 270), 17, -38)
     box(carbon, (0, 339, 206), (50, 13, 237), 6, -38)
     box(white, (0, 399, 313), (72, 97, 59), 15)
@@ -302,6 +303,15 @@ def encode(obj, tree):
             struct.pack(f"<{len(indices)}H", *indices))
 
 
+def occlusion_tree(objects):
+    points, faces = [], []
+    for obj in objects:
+        base = len(points)
+        points.extend(v.co+obj.location for v in obj.data.vertices)
+        faces.extend([[base+i for i in f.vertices] for f in obj.data.polygons])
+    return BVHTree.FromPolygons(points, faces)
+
+
 directions = []
 for i in range(12):
     r = sqrt((i+.5)/12)
@@ -317,13 +327,15 @@ for build, origin in [(deck, (0, 0, 0)), (steering, (0, 420, 0)), (wheel, (0, 47
 rear = objects[-1].copy()
 rear.location.y = -.49
 bpy.context.collection.objects.link(rear)
-points, faces = [], []
-for obj in [*objects, rear]:
-    base = len(points)
-    points.extend(v.co+obj.location for v in obj.data.vertices)
-    faces.extend([[base+i for i in f.vertices] for f in obj.data.polygons])
-tree = BVHTree.FromPolygons(points, faces)
+tree = occlusion_tree([*objects, rear])
 model = palette() + b"".join(encode(obj, tree) for obj in objects)
-(ROOT/"Scooter.mesh.gz").write_bytes(gzip.compress(model, mtime=0))
 (ROOT/"obj").mkdir(exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"obj"/"Scooter.blend"), compress=True)
+
+extra = 19*26
+part = Part("tandem", (0, 0, 0))
+deck(extra)
+tandem = part.build()
+rear.location.y -= extra*.001
+model += encode(tandem, occlusion_tree([tandem, *objects[1:], rear]))
+(ROOT/"Scooter.mesh.gz").write_bytes(gzip.compress(model, mtime=0))

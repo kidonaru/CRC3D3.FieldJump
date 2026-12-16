@@ -28,8 +28,15 @@ public static class RideCheck
         Result += (ok ? "成功 " : "失敗 ") + action + "\n";
     }
 
+    private static bool RidingBehind(PlayerMoveController player, ChaserMoveController follower)
+    {
+        var local = player.transform.InverseTransformPoint(follower.transform.position);
+        return Mathf.Abs(local.x) < 0.05f && Mathf.Abs(local.y) < 0.05f &&
+            local.z < -0.35f && local.z > -0.8f && Vector3.Angle(player.transform.forward, follower.transform.forward) < 2f;
+    }
+
     private static System.Collections.IEnumerator CheckJump(PlayerMoveController player, int presses,
-        int expected, string action)
+        int expected, string action, ChaserMoveController follower = null)
     {
         var start = player.transform.position;
         int peaks = 0;
@@ -45,6 +52,8 @@ public static class RideCheck
             if (rising && height < previous)
             {
                 peaks++;
+                if (follower != null)
+                    Check(RidingBehind(player, follower), peaks + "段目の頂点で二人乗りを維持");
                 rising = false;
                 if (peaks < presses)
                     press = KeyCode.Space;
@@ -94,6 +103,13 @@ public static class RideCheck
             yield return null;
             yield return null;
             Check(p.Camera.distance > 3f, "乗車時に視点が引く");
+            if (follower != null)
+            {
+                press = KeyCode.Q;
+                yield return null;
+                yield return null;
+                Check(RidingBehind(p, follower), "同行メイドが後ろに乗る");
+            }
             var forward = p.transform.forward;
             throttle = KeyCode.W;
             for (int i = 0; i < 24; i++) yield return null;
@@ -103,6 +119,11 @@ public static class RideCheck
             for (int i = 0; i < 18; i++) yield return null;
             float yaw = Vector3.SignedAngle(forward, p.transform.forward, Vector3.up);
             Check(yaw > 5f && yaw < 60f, "右旋回 " + yaw);
+            if (follower != null)
+            {
+                yield return new WaitForEndOfFrame();
+                Check(RidingBehind(p, follower), "旋回中に後ろの位置を保つ");
+            }
             turn = KeyCode.None;
             throttle = KeyCode.S;
             var before = p.transform.position;
@@ -114,8 +135,19 @@ public static class RideCheck
             throttle = KeyCode.None;
             for (int i = 0; i < 40; i++) yield return null;
             yield return CheckJump(p, 1, 1, "乗車ジャンプと着地");
-            yield return CheckJump(p, 3, 2, "乗車中は二段まで");
+            yield return CheckJump(p, 3, 2, "乗車中は二段まで", follower);
             yield return CheckJump(p, 2, 2, "着地後に再び二段ジャンプ");
+            if (follower != null)
+            {
+                press = KeyCode.Q;
+                yield return null;
+                yield return null;
+                Check(!RidingBehind(p, follower) && p.Camera.distance > 3f, "メイドだけ降車");
+                press = KeyCode.Q;
+                yield return null;
+                yield return null;
+                Check(RidingBehind(p, follower), "再び二人乗り");
+            }
             press = KeyCode.B;
             yield return null;
             yield return null;
@@ -126,13 +158,31 @@ public static class RideCheck
             for (int i = 0; i < 25; i++) yield return null;
             turn = KeyCode.None;
             Check(Vector3.Distance(p.transform.position, before) > 0.1f, "降車後は徒歩で左に移動");
+            if (follower != null)
+                Check(follower.Target == p && !RidingBehind(p, follower), "主人公の降車で二人乗りを解除");
             press = KeyCode.B;
             yield return null;
             yield return null;
             Check(p.Camera.distance > 3f, "再乗車");
+            if (follower != null)
+            {
+                press = KeyCode.Q;
+                yield return null;
+                yield return null;
+                Check(RidingBehind(p, follower), "ワープ前に二人乗り");
+            }
             p.SetPos(start);
             yield return null;
             Check(Mathf.Abs(p.Camera.distance - 2f) < 0.01f, "ワープで降車");
+            if (follower != null)
+            {
+                var from = follower.transform.position;
+                throttle = KeyCode.W;
+                for (int i = 0; i < 60; i++) yield return null;
+                throttle = KeyCode.None;
+                Check(follower.Target == p && !RidingBehind(p, follower) &&
+                    Vector3.Distance(from, follower.transform.position) > 0.1f, "ワープ後に徒歩で追従を再開");
+            }
             Result += "完了";
         }
         finally
