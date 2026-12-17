@@ -248,6 +248,7 @@ namespace CRC3D3.FieldJump
         private float? dashLean;
         private BaseMoveController owner;
         private FieldFloor floor;
+        internal FieldGeometry Geometry => floor?.Geometry;
         private readonly ParkBoundary boundary = new ParkBoundary();
         private bool runningJump;
         private bool standingJump;

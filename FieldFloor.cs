@@ -6,10 +6,15 @@ using UnityEngine.Rendering;
 
 namespace CRC3D3.FieldJump
 {
-    // 当たり判定のない床は、ゲームの物理環境に干渉しない別シーンで調べる。
+    // 背景の描画メッシュはゲームの物理環境に干渉しない別シーンで調べる。
     internal sealed class FieldGeometry
     {
         private readonly List<MeshRenderer> surfaces = new List<MeshRenderer>();
+        private readonly List<(MeshRenderer renderer, Bounds bounds)> background = new List<(MeshRenderer, Bounds)>();
+        private readonly List<MeshRenderer> cameraNearby = new List<MeshRenderer>();
+        private readonly List<GameObject> cameraProbes = new List<GameObject>();
+        private Vector3 cameraCenter;
+        private float cameraRange;
         private readonly Dictionary<MeshRenderer, MeshCollider> probes = new Dictionary<MeshRenderer, MeshCollider>();
         private readonly Dictionary<Mesh, Mesh> copies = new Dictionary<Mesh, Mesh>();
         private Scene scene;
@@ -24,6 +29,10 @@ namespace CRC3D3.FieldJump
             if (scene.IsValid() && scene.isLoaded)
                 SceneManager.UnloadSceneAsync(scene);
             surfaces.Clear();
+            background.Clear();
+            cameraNearby.Clear();
+            cameraProbes.Clear();
+            cameraRange = 0f;
             probes.Clear();
             foreach (var mesh in copies.Values)
                 if (mesh != null)
@@ -48,11 +57,14 @@ namespace CRC3D3.FieldJump
                 bg.GetComponentsInChildren(true, renderers);
                 foreach (var renderer in renderers)
                 {
-                    if (renderer.name == "Occ_Island")
+                    var name = renderer.name;
+                    if (name == "Occ_Island")
                         LowerLimit = renderer.bounds.center.y;
-                    if (renderer.name.StartsWith("Occ_", System.StringComparison.Ordinal) || renderer.name == "crc_Island_Sea")
+                    if (name.StartsWith("Occ_", System.StringComparison.Ordinal) || name == "crc_Island_Sea")
                         continue;
-                    var size = renderer.bounds.size;
+                    var bounds = renderer.bounds;
+                    background.Add((renderer, bounds));
+                    var size = bounds.size;
                     if (size.x >= 1f && size.z >= 1f && !renderer.TryGetComponent<MeshCollider>(out _))
                         surfaces.Add(renderer);
                 }
@@ -85,7 +97,7 @@ namespace CRC3D3.FieldJump
                 try { copy = ReadGeometry(mesh); }
                 catch (System.Exception ex)
                 {
-                    Debug.LogWarning($"床の形状を取得できませんでした（{mesh.name}） {ex.Message}");
+                    Debug.LogWarning($"背景の形状を取得できませんでした（{mesh.name}） {ex.Message}");
                 }
                 copies.Add(mesh, copy);
             }
@@ -147,6 +159,58 @@ namespace CRC3D3.FieldJump
             };
         }
 
+
+        internal float CameraDistance(Vector3 origin, Vector3 direction, float distance)
+        {
+            const float radius = 0.15f;
+            const int cameraLayer = 1;
+            if (!scene.IsValid())
+                Collect();
+            if (Vector3.Distance(origin, cameraCenter) + distance + radius > cameraRange)
+            {
+                cameraCenter = origin;
+                cameraRange = distance + radius + 4f;
+                cameraNearby.Clear();
+                foreach (var (renderer, bounds) in background)
+                    if (bounds.SqrDistance(origin) <= cameraRange * cameraRange)
+                        cameraNearby.Add(renderer);
+            }
+
+            // 床専用の判定と前回の経路だけにあった判定を除く。
+            foreach (var obj in cameraProbes)
+                obj.layer = 0;
+            cameraProbes.Clear();
+            var ray = new Ray(origin, direction);
+            bool moved = false;
+            foreach (var renderer in cameraNearby)
+            {
+                if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy ||
+                    renderer.forceRenderingOff || renderer.shadowCastingMode == ShadowCastingMode.ShadowsOnly)
+                    continue;
+                var bounds = renderer.bounds;
+                bounds.Expand(radius * 2f);
+                if (!bounds.IntersectRay(ray, out float entry) || entry > distance)
+                    continue;
+                var collider = Probe(renderer);
+                if (collider == null)
+                    continue;
+                var source = renderer.transform;
+                var target = collider.transform;
+                if (target.position != source.position || target.rotation != source.rotation || target.localScale != source.lossyScale)
+                {
+                    target.SetPositionAndRotation(source.position, source.rotation);
+                    target.localScale = source.lossyScale;
+                    moved = true;
+                }
+                var obj = collider.gameObject;
+                obj.layer = cameraLayer;
+                cameraProbes.Add(obj);
+            }
+            if (moved)
+                Physics.SyncTransforms();
+            return scene.GetPhysicsScene().SphereCast(origin, radius, direction, out var hit, distance, 1 << cameraLayer)
+                ? hit.distance : distance;
+        }
 
         internal void Nearby(Vector3 center, List<MeshRenderer> nearby)
         {

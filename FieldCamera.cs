@@ -15,7 +15,8 @@ namespace CRC3D3.FieldJump
             var player = PlayerMoveController.Instance;
             if (!Plugin.AvoidWalls || player == null || !player.isActiveAndEnabled || !player.isChasePlayerCamera ||
                 !player.IsFieldCameraMode || player.Camera == null ||
-                player.Camera.cameraType != CameraMain.CameraType.Target || __instance.target == null)
+                player.Camera.cameraType != CameraMain.CameraType.Target || __instance.target == null ||
+                !player.TryGetComponent<Jump>(out var jump) || jump.Geometry == null)
             {
                 distanceLimit = float.PositiveInfinity;
                 return;
@@ -28,9 +29,8 @@ namespace CRC3D3.FieldJump
             var offset = ___prevPosition - origin;
             float distance = offset.magnitude;
             float limit = Mathf.Min(distance, distanceLimit + 10f * Time.deltaTime);
-            if (Physics.SphereCast(origin, 0.15f, offset, out var hit, distance,
-                FieldFloor.GroundMask, QueryTriggerInteraction.Ignore))
-                limit = Mathf.Min(limit, hit.distance);
+            if (distance > 0f)
+                limit = Mathf.Min(limit, jump.Geometry.CameraDistance(origin, offset / distance, distance));
 
             if (limit >= distance)
             {
