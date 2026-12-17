@@ -439,6 +439,8 @@ namespace CRC3D3.FieldJump
 
         private void BeginFlight(float velocity)
         {
+            if (velocity > 0f)
+                Ride?.Sound.Jump();
             phase = Phase.Flight;
             takeoffY = transform.position.y;
             fallWeight = armFallWeight = 0f;
@@ -512,6 +514,7 @@ namespace CRC3D3.FieldJump
             else if (Ride != null && pressed && phase == Phase.Flight && launchSpeed > 0f)
             {
                 phase = Phase.SecondFlight;
+                Ride.Sound.AirJump();
                 speed = launchSpeed;
                 elapsed = 0f;
             }
@@ -537,6 +540,7 @@ namespace CRC3D3.FieldJump
                 if (floor.Find(transform.position, 0.1f, controller.skinWidth + 0.05f, out float ground))
                     Snap(actor, ground);
                 boundary.Restore();
+                Ride?.Sound.Land(-speed);
                 phase = Phase.Landing;
                 elapsed = 0f;
             }

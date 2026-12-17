@@ -6,7 +6,7 @@ namespace CRC3D3.FieldJump
 {
     internal sealed class Ride
     {
-        private const float TopSpeed = 40f;
+        internal const float TopSpeed = 40f;
         private const float MinGripSpeed = 30f;
         private const float CruiseSpeed = 10f;
         private const float ReverseSpeed = 3f;
@@ -14,6 +14,9 @@ namespace CRC3D3.FieldJump
         private const float ViewDistance = 5.5f;
         private const float ViewPitch = 12f;
         private readonly Scooter scooter;
+        internal RideSound Sound { get; }
+        private Vector3 travel;
+        private float motorSpeed;
         private readonly PlayerMoveController player;
         private readonly CameraMain camera;
         private readonly float initialDistance, initialPitch;
@@ -46,6 +49,7 @@ namespace CRC3D3.FieldJump
             }
             travelYaw = player.transform.eulerAngles.y;
             scooter = new Scooter(player.transform);
+            Sound = new RideSound(scooter.Root.gameObject);
             wind = new RideWind(player.maid);
         }
 
@@ -161,7 +165,10 @@ namespace CRC3D3.FieldJump
             player.MoveCharacterController(moveDirection * (speed * dt));
             moveDirection = Vector3.zero;
             var delta = player.transform.position - origin;
-            scooter.Animate(Vector3.Dot(delta, player.transform.forward), steer);
+            var local = player.transform.InverseTransformDirection(delta);
+            travel += local;
+            motorSpeed = airborne || input != Vector2.zero ? Mathf.Abs(speed) : 0f;
+            scooter.Animate(local.z, steer);
             return Mathf.Abs(speed);
         }
 
@@ -222,6 +229,10 @@ namespace CRC3D3.FieldJump
                 passengerPose = null;
             }
             float ratio = Mathf.Clamp01(speed / TopSpeed);
+            var velocity = Time.deltaTime > 0f ? travel / Time.deltaTime : Vector3.zero;
+            Sound.Update(velocity, floor != null, motorSpeed, steer);
+            travel = Vector3.zero;
+            motorSpeed = 0f;
             scooter.Align(floor, -steer * ratio * 12f);
             pose.Apply(scooter.Root, ratio, steer, bend);
             if (Passenger is null)

@@ -28,6 +28,12 @@ public static class RideCheck
         Result += (ok ? "成功 " : "失敗 ") + action + "\n";
     }
 
+    private static AudioSource Sound(PlayerMoveController player, string clip)
+    {
+        var sources = player.transform.Find("Scooter").GetComponents<AudioSource>();
+        return System.Array.Find(sources, s => s.clip.name == clip);
+    }
+
     private static bool RidingBehind(PlayerMoveController player, ChaserMoveController follower)
     {
         var local = player.transform.InverseTransformPoint(follower.transform.position);
@@ -39,6 +45,11 @@ public static class RideCheck
         int expected, string action, ChaserMoveController follower = null)
     {
         var start = player.transform.position;
+        bool riding = player.transform.Find("Scooter") != null;
+        var jump = riding ? Sound(player, "Jump") : null;
+        var airJump = riding ? Sound(player, "AirJump") : null;
+        bool groundPlaying = false, airPlaying = false;
+        string sounds = "";
         int peaks = 0;
         float previous = 0f;
         bool rising = false;
@@ -47,6 +58,15 @@ public static class RideCheck
         {
             yield return null;
             float height = player.transform.position.y - start.y;
+            if (riding)
+            {
+                if (jump.isPlaying && !groundPlaying)
+                    sounds += "地上";
+                if (airJump.isPlaying && !airPlaying)
+                    sounds += "空中";
+                groundPlaying = jump.isPlaying;
+                airPlaying = airJump.isPlaying;
+            }
             if (height > 0.5f && height > previous)
                 rising = true;
             if (rising && height < previous)
@@ -65,6 +85,8 @@ public static class RideCheck
         for (int i = 0; i < 20; i++) yield return null;
         Check(peaks == expected && Vector3.Distance(player.transform.position, start) < 0.1f,
             action + "（" + peaks + "段）");
+        if (riding)
+            Check(sounds == (expected == 1 ? "地上" : "地上空中"), action + "の発音順 " + sounds);
     }
 
     private static System.Collections.IEnumerator CheckRideMotion(PlayerMoveController p, ChaserMoveController follower,
@@ -165,31 +187,57 @@ public static class RideCheck
         for (int i = 0; i < 30; i++) yield return wait;
         float speed = (p.transform.position.z - from) * 2f;
         Check(Mathf.Abs(speed - 40f) < 0.1f, "高速走行の最高速度 " + speed + " m/s");
+        var skid = Sound(p, "Skid");
+        var scrape = Sound(p, "Scrape");
+        var skidStart = Sound(p, "SkidStart");
+        var grip = Sound(p, "Grip");
+        Check(!skid.isPlaying && !scrape.isPlaying && !skidStart.isPlaying && !grip.isPlaying,
+            "高速直進中はドリフト音なし");
 
         press = KeyCode.Space;
         for (int i = 0; i < 20 && p.transform.position.y < start.y + 0.1f; i++) yield return wait;
         var takeoff = p.transform.position;
+        Check(Sound(p, "Jump").isPlaying, "踏み切りでジャンプ音");
         throttle = KeyCode.D;
         for (int i = 0; i < 12; i++) yield return wait;
         var flight = p.transform.position - takeoff;
+        Check(Sound(p, "Motor").isPlaying && !Sound(p, "Tire").isPlaying && !skid.isPlaying &&
+            !scrape.isPlaying && !skidStart.isPlaying && !grip.isPlaying,
+            "空中で旋回してもモーター音が続き、転がり音とドリフト音は止まる");
         Check(p.transform.position.y > start.y + 0.1f && p.transform.forward.x > 0.4f &&
             Mathf.Abs(flight.x) < 0.1f && flight.z > 7.8f, "空中で車体だけ右に向き、飛び出した方向と速度を保つ");
         for (int i = 0; i < 100 && p.transform.position.y > start.y + 0.02f; i++) yield return wait;
         var landing = p.transform.position;
-        for (int i = 0; i < 10; i++) yield return wait;
+        yield return wait;
+        Check(Sound(p, "Landing").isPlaying, "接地で着地音");
+        Check(skidStart.isPlaying && !grip.isPlaying, "着地から滑り始める瞬間にタイヤが鳴る");
+        for (int i = 1; i < 10; i++) yield return wait;
         var slide = p.transform.position - landing;
+        Check(skid.isPlaying && scrape.isPlaying, "深い横滑りで摩擦音ときしみが重なる");
         Check(Mathf.Abs(landing.y - start.y) < 0.03f && p.transform.forward.x > 0.9f &&
             slide.z > 3f && slide.x > 0.2f, "着地直後は横滑りしながら右へ曲がる");
         if (follower != null)
             Check(RidingBehind(p, follower), "ドリフト中も二人乗りを維持");
-        for (int i = 0; i < 50; i++) yield return wait;
+        int recoveries = 0;
+        bool gripping = false;
+        for (int i = 0; i < 50; i++)
+        {
+            yield return wait;
+            if (grip.isPlaying && !gripping)
+                recoveries++;
+            gripping = grip.isPlaying;
+        }
+        Check(recoveries == 1, "グリップを取り戻すときに一度だけタイヤが鳴る");
         var straight = p.transform.position;
         for (int i = 0; i < 10; i++) yield return wait;
         var travel = p.transform.position - straight;
         Check(travel.x > 4.8f && Mathf.Abs(travel.z) < 0.1f, "ドリフト後は車体の向きに直進");
+        Check(!skid.isPlaying && !scrape.isPlaying && !skidStart.isPlaying && !grip.isPlaying,
+            "直進に戻るとドリフト音が止まる");
         throttle = KeyCode.W;
         for (int i = 0; i < 30; i++) yield return wait;
         var corner = p.transform.position;
+        Check(skid.isPlaying, "地上の高速急旋回でもドリフト音");
         for (int i = 0; i < 5; i++) yield return wait;
         Check(p.transform.forward.z > 0.99f && p.transform.position.x > corner.x + 0.8f &&
             p.transform.position.z > corner.z + 1f, "高速走行中の急旋回で横滑り");
@@ -314,17 +362,24 @@ public static class RideCheck
             yield return StartDash(p, follower, start, 0f, wait);
             for (int i = 0; i < 300 && p.transform.position.z < lip.z; i++) yield return wait;
             float peak = 0f;
+            var sound = Sound(p, "Tire");
+            bool quiet = false;
             for (int i = 0; i < 60; i++)
             {
                 peak = Mathf.Max(peak, p.transform.position.y - lip.y);
+                if (p.transform.position.y > lip.y + 1f && !sound.isPlaying)
+                    quiet = true;
                 yield return wait;
             }
             var end = p.transform.position - lip;
             if (runup < 2f)
                 Check(end.z > 5f && peak < 0.05f, "低速で坂を越えると路面に沿って進む");
             else
+            {
                 Check(peak > 1f && peak < 1.9f && end.z > 39f && Mathf.Abs(end.y) < 0.03f,
                     "最高速で頂上から飛び出し、前進したまま着地する " + peak + " m");
+                Check(quiet && sound.isPlaying, "空中で転がり音が止まり、着地で再開");
+            }
             throttle = turn = KeyCode.None;
         }
         ramp.enabled = false;
@@ -507,6 +562,9 @@ public static class RideCheck
             yield return null;
             yield return null;
             Check(p.Camera.distance > 3f, "乗車時に視点が引く");
+            var sound = Sound(p, "Tire");
+            var motor = Sound(p, "Motor");
+            Check(!sound.isPlaying && !motor.isPlaying, "乗車直後の停車中は無音");
             if (follower != null)
             {
                 press = KeyCode.Q;
@@ -519,15 +577,30 @@ public static class RideCheck
             for (int i = 0; i < 24; i++) yield return null;
             float moved = Vector3.Dot(p.transform.position - start, forward);
             Check(moved > 0.3f, "前進 " + moved);
+            Check(motor.isPlaying && sound.isPlaying && sound.volume > 0f &&
+                sound.outputAudioMixerGroup == GameMain.SoundManager.sePlayer.mixer.mixerGroup, "ゲームのSE設定で走行音を再生");
+            float pitch = sound.pitch, volume = sound.volume;
             p.Camera.aroundAngle = new Vector2(0f, 12f);
             for (int i = 0; i < 14; i++) yield return null;
             var straight = p.transform.position;
             for (int i = 0; i < 6; i++) yield return null;
             var travel = p.transform.position - straight;
+            Check(sound.pitch > pitch && sound.volume > volume, "加速で走行音が高く大きくなる");
             Check(travel.z > 0.3f && Mathf.Abs(travel.x) < 0.05f, "前進中にカメラを回すと進路が変わる");
             forward = p.transform.forward;
             turn = KeyCode.D;
-            for (int i = 0; i < 18; i++) yield return null;
+            var skid = Sound(p, "Skid");
+            var scrape = Sound(p, "Scrape");
+            var skidStart = Sound(p, "SkidStart");
+            var grip = Sound(p, "Grip");
+            bool cornering = false, squeal = false;
+            for (int i = 0; i < 18; i++)
+            {
+                yield return null;
+                cornering |= scrape.isPlaying && scrape.volume > 0f;
+                squeal |= skid.isPlaying || skidStart.isPlaying || grip.isPlaying;
+            }
+            Check(cornering && !squeal, "通常の旋回では車輪が擦れる音だけが加わる");
             float yaw = Vector3.SignedAngle(forward, p.transform.forward, Vector3.up);
             Check(yaw > 5f && yaw < 60f && Mathf.Abs(Mathf.DeltaAngle(0f, p.Camera.aroundAngle.x)) < 1f,
                 "カメラを回さず右斜めに旋回 " + yaw);
@@ -541,14 +614,19 @@ public static class RideCheck
             var before = p.transform.position;
             for (int i = 0; i < 20; i++) yield return null;
             Check(Vector3.Dot(p.transform.position - before, forward) > 0f, "制動時に即座に逆走しない");
+            Check(!scrape.isPlaying, "ハンドルが戻ると旋回音が止まる");
             before = p.transform.position;
             for (int i = 0; i < 20; i++) yield return null;
             Check(Vector3.Dot(p.transform.position - before, forward) < -0.2f, "後退");
+            Check(sound.isPlaying, "後退中も走行音を再生");
             throttle = KeyCode.None;
-            for (int i = 0; i < 40; i++) yield return null;
+            for (int i = 0; i < 10; i++) yield return null;
+            Check(sound.isPlaying && !motor.isPlaying, "惰性走行では転がり音だけが残る");
+            for (int i = 0; i < 30; i++) yield return null;
             before = p.transform.position;
             for (int i = 0; i < 20; i++) yield return null;
             Check(Vector3.Distance(p.transform.position, before) < 0.01f, "平地で停止を維持");
+            Check(!sound.isPlaying && !motor.isPlaying, "停止で走行音が止まる");
             yield return CheckJump(p, 1, 1, "乗車ジャンプと着地");
             yield return CheckJump(p, 3, 2, "乗車中は二段まで", follower);
             yield return CheckJump(p, 2, 2, "着地後に再び二段ジャンプ");
@@ -567,6 +645,7 @@ public static class RideCheck
             yield return null;
             yield return null;
             Check(Mathf.Abs(p.Camera.distance - 2f) < 0.01f, "降車時にズームが戻る");
+            Check(sound == null || !sound.isPlaying, "降車後は走行音が残らない");
             yield return CheckJump(p, 2, 1, "徒歩では一段まで");
             before = p.transform.position;
             turn = KeyCode.A;

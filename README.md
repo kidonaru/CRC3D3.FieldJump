@@ -22,6 +22,12 @@ CRC 3D 3 のフィールドで、ジャンプや電動キックボードでの�
 | 左 `Shift` | ゲームのダッシュ設定に従って通常走行（最高 10 m/s）と高速走行（最高 40 m/s）を切り替える |
 | `Space` | キックボードごとジャンプ。空中でもう一度押すと二段ジャンプ |
 
+走行音にはスケートボードの硬い車輪が転がる音を使っています。地上から跳ぶと板を弾く音が鳴ります。空中で二段目を出すと、軽く板を弾く音に少し遅れて空気を蹴る音が重なります。着地の衝撃が強いほど着地音が大きくなります。
+
+カーブでは車輪が路面を擦る音が加わります。速度が高いほど、またハンドルを大きく切るほど強く鳴ります。ドリフトの始まりとグリップが戻る瞬間に、車輪が短く鳴ります。深い横滑りではゴムのきしみが小さく重なります。
+
+地上で移動キーを離すとモーター音が消え、惰性で転がるタイヤ音が残ります。走行中にジャンプすると空中でもモーター音が続き、タイヤ音は着地まで止まります。音量はゲームのSE設定で調整できます。
+
 ドリフトするには、`W` で加速してジャンプし、空中で `W` を離して `A` か `D` を押します。飛び出した方向に進みながら車体が旋回し、着地後は横滑りしながら車体の向きに進路が変わります。地上でも高速で急旋回するとドリフトします。
 
 二人乗りの間はデッキが後ろに延びます。走行中も地面に接していれば乗り降りでき、二段ジャンプもできます。徒歩のときは従来どおり `Q` で手つなぎを切り替えます。同行メイドの乗降キーは `[Input]` の `Passenger` で変更できます。
@@ -63,6 +69,21 @@ CRC 3D 3 のフィールドで、ジャンプや電動キックボードでの�
 
 - `dotnet build -p:GameDir="D:\CRC 3D 3"` でビルドする。ゲーム本体の DLL を参照するため、`GameDir` または環境変数 `GAME_DIR` でゲームフォルダを指定する
 - ゲームを終了してから `dotnet build -p:GameDir="D:\CRC 3D 3" -p:Deploy=true` を実行すると、DLL が `BepInEx\plugins\CRC3D3.FieldJump\` にコピーされる
+
+### キックボードの効果音
+
+Freesound の次の録音を [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) で利用しています。必要な部分を切り出し、音量と音質を調整しました。
+
+| 用途 | 録音 | 録音者 |
+| --- | --- | --- |
+| モーター | [Electric Scooter](https://freesound.org/people/IENBA/sounds/697379/) | IENBA |
+| 車輪の転がり、旋回音、滑り始め、ドリフト中の摩擦音 | [SkateRolling.wav](https://freesound.org/people/Lanterr/sounds/688733/) | Lanterr |
+| ゴムのきしみ | [tire_skid_01](https://freesound.org/people/loganzsound/sounds/774264/)、[tire_skid_02](https://freesound.org/people/loganzsound/sounds/774265/) | loganzsound |
+| 踏み切り、着地、グリップ回復 | [Skateboard Jump.wav](https://freesound.org/people/tjandrasounds/sounds/196705/) | tjandrasounds |
+
+空中ジャンプ音は、車輪と板の録音に合成した反響音と空気音を重ねて作ります。
+
+通常のビルドでは `Sounds/*.pcm` を DLL に埋め込みます。音源を作り直す場合は、各録音の高音質 MP3 プレビューを録音 ID で保存します。たとえばモーター音は `697379.mp3` です。Python、NumPy、FFmpeg を用意し、リポジトリ直下で `python tools/ride_sound.py <MP3の保存先>` を実行してください。出力形式は 24 kHz、モノラル、符号付き 16 ビットのリトルエンディアン PCM です。
 
 ### キックボードのモデルを変更する
 
