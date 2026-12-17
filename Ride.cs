@@ -86,6 +86,15 @@ namespace CRC3D3.FieldJump
             scooter.SetTandem(false);
         }
 
+        internal void Recover(Vector3 ground)
+        {
+            speed = 0f;
+            wall = null;
+            travelYaw = player.transform.eulerAngles.y;
+            player.transform.position = ground;
+            Physics.SyncTransforms();
+        }
+
         internal float Drive(bool airborne)
         {
             float dt = Time.deltaTime;

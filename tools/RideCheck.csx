@@ -567,6 +567,10 @@ public static class RideCheck
             Check(!sound.isPlaying && !motor.isPlaying, "乗車直後の停車中は無音");
             if (follower != null)
             {
+                follower.SetPos(start + Vector3.left * 25f);
+                for (int i = 0; i < 5; i++) yield return null;
+                Check(Vector3.Distance(p.transform.position, follower.transform.position) > 20f,
+                    "乗車中は離れたメイドがワープしない");
                 press = KeyCode.Q;
                 yield return null;
                 yield return null;
@@ -665,11 +669,22 @@ public static class RideCheck
                 yield return new WaitForEndOfFrame();
                 Check(RidingBehind(p, follower), "ワープ前に二人乗り");
             }
+            var ground = p.transform.position;
+            p.transform.position += Vector3.down * 90f;
+            Physics.SyncTransforms();
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            Check(Vector3.Distance(p.transform.position, ground) < 1f && p.transform.Find("Scooter") != null &&
+                (follower == null || RidingBehind(p, follower)), "場外から復帰しても乗車を維持");
             p.SetPos(start);
             yield return null;
             Check(Mathf.Abs(p.Camera.distance - 2f) < 0.01f, "ワープで降車");
             if (follower != null)
             {
+                follower.SetPos(start + Vector3.left * 25f);
+                for (int i = 0; i < 5; i++) yield return null;
+                Check(Vector3.Distance(p.transform.position, follower.transform.position) < 3f,
+                    "降車後は離れたメイドがワープする");
                 var from = follower.transform.position;
                 throttle = KeyCode.W;
                 for (int i = 0; i < 60; i++) yield return null;

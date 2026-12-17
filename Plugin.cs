@@ -116,7 +116,7 @@ namespace CRC3D3.FieldJump
             {
                 if (canMove && chaser != null && actor.CurrentMoveState == BaseMoveController.MoveState.Chase &&
                     Vector3.Distance(player.transform.position, actor.transform.position) >= warpDistance.Value &&
-                    player.TryGetComponent<Jump>(out var leader) && leader.TryBringNear(chaser))
+                    player.TryGetComponent<Jump>(out var leader) && leader.Ride == null && leader.TryBringNear(chaser))
                     return false;
 
                 bool pressed = chaser == null && canMove && Scourt.Utility.InputUtility.GetKeyDown(jumpKey.Value);
@@ -366,6 +366,11 @@ namespace CRC3D3.FieldJump
         internal void ResetMotion()
         {
             Dismount();
+            ResetJump();
+        }
+
+        private void ResetJump()
+        {
             UpdateSkirt(false);
             phase = Phase.Ground;
             fallWeight = armFallWeight = 0f;
@@ -547,7 +552,14 @@ namespace CRC3D3.FieldJump
             else if (transform.position.y < (lastGround ?? actor.InitPos).y - 80f ||
                      (transform.position.y <= floor.LowerLimit && (lastGround ?? actor.InitPos).y > floor.LowerLimit))
             {
-                actor.SetPos(lastGround ?? actor.InitPos);
+                var ground = lastGround ?? actor.InitPos;
+                if (Ride == null)
+                    actor.SetPos(ground);
+                else
+                {
+                    Ride.Recover(ground);
+                    ResetJump();
+                }
             }
             else if (launchSpeed > 0f)
                 boundary.AllowCrossing(controller, floor);
