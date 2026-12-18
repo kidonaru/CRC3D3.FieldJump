@@ -5,7 +5,7 @@
     <ManagedDir>$(GameDir)\CRC 3D 3_Data\Managed</ManagedDir>
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
     <DeployDir Condition="'$(DeployDir)' == ''">$(GameDir)\BepInEx\plugins\$(AssemblyName)</DeployDir>
-    <Version>0.8.0</Version>
+    <Version>0.9.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Scooter.mesh.gz" LogicalName="Scooter.mesh.gz" />
