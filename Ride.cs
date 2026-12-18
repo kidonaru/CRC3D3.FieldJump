@@ -10,6 +10,8 @@ namespace CRC3D3.FieldJump
         private const float MinGripSpeed = 30f;
         private const float CruiseSpeed = 10f;
         private const float ReverseSpeed = 3f;
+        private const float CoastDeceleration = 6f;
+        private const float MaxGroundStep = 0.3f;
         private const float TurnRate = 180f;
         private const float ViewDistance = 5.5f;
         private const float ViewPitch = 12f;
@@ -26,6 +28,7 @@ namespace CRC3D3.FieldJump
         private RidePose passengerPose;
         internal ChaserMoveController Passenger { get; private set; }
         private float speed;
+        private bool rebounding;
         private float travelYaw;
         private Vector3 moveDirection;
         private Vector3 groundNormal = Vector3.up;
@@ -89,6 +92,7 @@ namespace CRC3D3.FieldJump
         internal void Recover(Vector3 ground)
         {
             speed = 0f;
+            rebounding = false;
             wall = null;
             travelYaw = player.transform.eulerAngles.y;
             player.transform.position = ground;
@@ -147,11 +151,13 @@ namespace CRC3D3.FieldJump
 
             if (wall == null && !leaving && !airborne)
             {
-                if (input == Vector2.zero)
+                if (rebounding && input.y >= 0f)
+                    speed = Mathf.MoveTowards(speed, 0f, CoastDeceleration * dt);
+                else if (input == Vector2.zero)
                 {
                     float gravity = player.gravity * scooter.Downhill;
                     if (speed * gravity <= 0f)
-                        speed = Mathf.MoveTowards(speed, 0f, 6f * dt);
+                        speed = Mathf.MoveTowards(speed, 0f, CoastDeceleration * dt);
                     speed = Mathf.Clamp(speed + gravity * dt, -ReverseSpeed, TopSpeed);
                 }
                 else
@@ -161,6 +167,7 @@ namespace CRC3D3.FieldJump
                     speed = Mathf.MoveTowards(speed, target, (target * speed < 0f ? 24f : 10f) * dt);
                 }
 
+                rebounding &= speed < 0f && input.y >= 0f;
                 float gripRate = Mathf.Lerp(240f, 100f, Mathf.InverseLerp(CruiseSpeed, MinGripSpeed, speed));
                 travelYaw = Mathf.Abs(speed) < 1f ? yaw : Mathf.MoveTowardsAngle(travelYaw, yaw, gripRate * dt);
             }
@@ -171,7 +178,11 @@ namespace CRC3D3.FieldJump
 
             var origin = player.transform.position;
             moveDirection = Quaternion.Euler(0f, travelYaw, 0f) * Vector3.forward;
-            player.MoveCharacterController(moveDirection * (speed * dt));
+            // 一度の移動で階段の二段先にぶつからないようにする。
+            int steps = airborne ? 1 : Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(speed) * dt / MaxGroundStep));
+            float stepTime = dt / steps;
+            for (int i = 0; i < steps; i++)
+                player.MoveCharacterController(moveDirection * (speed * stepTime));
             moveDirection = Vector3.zero;
             var delta = player.transform.position - origin;
             var local = player.transform.InverseTransformDirection(delta);
@@ -219,11 +230,13 @@ namespace CRC3D3.FieldJump
             if (Mathf.Abs(along) < 0.1f)
             {
                 wall = null;
-                speed = -Mathf.Sign(speed) * Mathf.Clamp((impact - 4f) * 0.15f, 0f, 2f);
+                speed = -Mathf.Sign(speed) * Mathf.Clamp((impact - 4f) * 0.4f, 0f, ReverseSpeed);
+                rebounding = speed < 0f;
                 return;
             }
 
             wall = hit.collider;
+            rebounding = false;
             wallNormal = normal;
             speed *= Mathf.Abs(along);
             moveDirection = tangent * Mathf.Sign(along);

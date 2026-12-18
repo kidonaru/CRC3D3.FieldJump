@@ -294,12 +294,12 @@ public static class RideCheck
             else
             {
                 float rebound = 0f;
-                for (int i = 0; i < 12; i++)
+                for (int i = 0; i < 36; i++)
                 {
                     yield return wait;
                     rebound = Mathf.Max(rebound, contact.z - p.transform.position.z);
                 }
-                Check(rebound > 0.02f && rebound < 0.25f, "正面衝突では軽く跳ね返る");
+                Check(rebound > 0.4f && rebound < 1f, "Wを押し続けても正面衝突で跳ね返る " + rebound + "m");
                 for (int i = 0; i < 30; i++) yield return wait;
                 var stopped = p.transform.position;
                 for (int i = 0; i < 20; i++) yield return wait;
@@ -458,6 +458,15 @@ public static class RideCheck
             for (int i = 0; i < 30; i++) yield return wait;
             Check(p.transform.position.y > center.y + 1f && Mathf.Abs(scooter.forward.y) < 0.05f,
                 "ジャンプ中は下の階段に引っ張られない");
+
+            ramp.size = new Vector3(6f, 1f, 40f);
+            ramp.center = new Vector3(0f, -1.5f, -22.2f);
+            ramp.enabled = true;
+            yield return StartDash(p, follower, center + new Vector3(0f, -1f, -38f), 0f, wait);
+            for (int i = 0; i < 200 && p.transform.position.z < center.z + 1.6f; i++) yield return wait;
+            throttle = turn = KeyCode.None;
+            Check(p.transform.position.z >= center.z + 1.6f && p.transform.position.y > center.y + 0.7f,
+                "ダッシュで階段を引っかからずに上り切る");
         }
         finally
         {
