@@ -74,11 +74,10 @@ namespace CRC3D3.FieldJump
 
             caption.text = "難易度変更";
             caption.rectTransform.anchoredPosition += Vector2.right * KeyStep;
-            // 追従終了より1文字長い
-            float grow = KeyStep + caption.fontSize;
-            guide.sizeDelta += Vector2.right * grow;
+            float extraKeyAndCharWidth = KeyStep + caption.fontSize;
+            guide.sizeDelta += Vector2.right * extraKeyAndCharWidth;
             foreach (RectTransform child in guide)
-                child.anchoredPosition -= Vector2.right * grow / 2f;
+                child.anchoredPosition -= Vector2.right * extraKeyAndCharWidth / 2f;
         }
     }
 }
