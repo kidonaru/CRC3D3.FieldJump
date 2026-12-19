@@ -72,10 +72,10 @@ namespace CRC3D3.FieldJump
                 landing.Play();
         }
 
-        internal void Update(Vector3 velocity, bool grounded, float motorSpeed, float steer)
+        internal void Update(Vector3 velocity, bool grounded, float motorSpeed, float steer, float topSpeed)
         {
-            float drive = Sqrt(motorSpeed / Ride.TopSpeed);
-            float roll = grounded ? Sqrt(Clamp01(Abs(velocity.z) / Ride.TopSpeed)) : 0f;
+            float drive = Sqrt(motorSpeed / topSpeed);
+            float roll = grounded ? Sqrt(Clamp01(Abs(velocity.z) / topSpeed)) : 0f;
             Loop(motor, .05f * drive, .6f + 1.15f * drive);
             Loop(tire, .27f * roll, .72f + .6f * roll);
             UpdateCornering(roll * Abs(steer), Abs(velocity.x), grounded && Time.deltaTime > 0f);
@@ -91,7 +91,7 @@ namespace CRC3D3.FieldJump
                 if (grip.isPlaying)
                     grip.Stop();
             }
-            else if (!drifting && lateral >= 6f)
+            else if (!drifting && lateral >= RideMotion.DriftStartSpeed)
             {
                 drifting = true;
                 skidStart.Play();

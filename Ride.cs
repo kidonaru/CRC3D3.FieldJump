@@ -1,18 +1,16 @@
 using System.Collections.Generic;
 using CrcMove.Controller;
+using HarmonyLib;
 using UnityEngine;
 
 namespace CRC3D3.FieldJump
 {
     internal sealed class Ride
     {
-        internal const float TopSpeed = 40f;
-        private const float MinGripSpeed = 30f;
-        private const float CruiseSpeed = 10f;
-        private const float ReverseSpeed = 3f;
-        private const float CoastDeceleration = 6f;
+        private bool Racing => jump.Race != null;
+        internal float TopSpeed => Racing ? Plugin.RaceTopSpeed : RideMotion.FieldTopSpeed;
+        internal float TurnLimitSpeed => Racing ? RideMotion.RaceTurnLimit : RideMotion.FieldTopSpeed;
         private const float MaxGroundStep = 0.3f;
-        private const float TurnRate = 180f;
         private const float ViewDistance = 5.5f;
         private const float ViewPitch = 12f;
         private readonly Scooter scooter;
@@ -20,6 +18,7 @@ namespace CRC3D3.FieldJump
         private Vector3 travel;
         private float motorSpeed;
         private readonly PlayerMoveController player;
+        private readonly Jump jump;
         private readonly CameraMain camera;
         private readonly float initialDistance, initialPitch;
         private readonly RideWind wind;
@@ -27,19 +26,19 @@ namespace CRC3D3.FieldJump
         private RidePose pose;
         private RidePose passengerPose;
         internal ChaserMoveController Passenger { get; private set; }
-        private float speed;
-        private bool rebounding;
-        private float travelYaw;
+        private RideMotion motion;
+        internal ref RideMotion RaceMotion => ref motion;
+        internal float SignedSpeed => motion.Speed;
         private Vector3 moveDirection;
         private Vector3 groundNormal = Vector3.up;
         private Collider wall;
         private Vector3 wallNormal;
-        private float steer;
 
-        internal Ride(PlayerMoveController player)
+        internal Ride(PlayerMoveController player, Jump jump)
         {
             this.player = player;
-            speed = Mathf.Min(player.CurrentSpeed, TopSpeed);
+            this.jump = jump;
+            motion.Speed = Mathf.Min(player.CurrentSpeed, TopSpeed);
             player.StopMovementImmediately();
             if (player.isChasePlayerCamera && player.IsFieldCameraMode)
             {
@@ -50,7 +49,7 @@ namespace CRC3D3.FieldJump
                 camera.distance = Mathf.Max(initialDistance, ViewDistance);
                 camera.aroundAngle = new Vector2(camera.aroundAngle.x, ViewPitch);
             }
-            travelYaw = player.transform.eulerAngles.y;
+            motion.TravelYaw = player.transform.eulerAngles.y;
             scooter = new Scooter(player.transform);
             Sound = new RideSound(scooter.Root.gameObject);
             wind = new RideWind(player.maid);
@@ -72,6 +71,8 @@ namespace CRC3D3.FieldJump
                     jump.ResetMotion();
                 chaser.StopMovementImmediately();
                 chaser.SetMoveState(BaseMoveController.MoveState.Idle);
+                // 同乗中は追従処理が止まるため、ダッシュ用の制御をここで解除する。
+                AccessTools.Method(typeof(BaseMoveController), "ReleaseRunSkirtPhysics")?.Invoke(chaser, null);
                 Passenger = chaser;
                 passengerWind = new RideWind(chaser.maid);
                 scooter.SetTandem(true);
@@ -89,12 +90,14 @@ namespace CRC3D3.FieldJump
             scooter.SetTandem(false);
         }
 
+        internal void FinishRace() => motion.Speed = Mathf.Min(motion.Speed, RideMotion.FieldTopSpeed);
+
         internal void Recover(Vector3 ground)
         {
-            speed = 0f;
-            rebounding = false;
+            motion.Speed = 0f;
+            motion.Rebounding = false;
             wall = null;
-            travelYaw = player.transform.eulerAngles.y;
+            motion.TravelYaw = player.transform.eulerAngles.y;
             player.transform.position = ground;
             Physics.SyncTransforms();
         }
@@ -103,7 +106,7 @@ namespace CRC3D3.FieldJump
         {
             float dt = Time.deltaTime;
             if (dt <= 0f)
-                return Mathf.Abs(speed);
+                return Mathf.Abs(motion.Speed);
 
             var input = player.playerInput.MoveInput;
             var direction = Vector3.zero;
@@ -115,88 +118,64 @@ namespace CRC3D3.FieldJump
             }
 
             float yaw = player.transform.eulerAngles.y;
-            float limit = TurnRate * dt;
             bool leaving = false;
             if (wall != null)
             {
                 var controller = player.CharacterController;
                 var ray = new Ray(controller.bounds.center, -wallNormal);
-                leaving = (input.y < 0f ? speed < 0f : speed > 0f) && Vector3.Dot(direction, wallNormal) > 0.01f;
+                leaving = (input.y < 0f ? motion.Speed < 0f : motion.Speed > 0f) && Vector3.Dot(direction, wallNormal) > 0.01f;
                 if (leaving)
                 {
-                    var exit = direction * Mathf.Sign(speed);
-                    travelYaw = Mathf.MoveTowardsAngle(travelYaw, Mathf.Atan2(exit.x, exit.z) * Mathf.Rad2Deg, limit);
-                    if (Vector3.Dot(player.transform.forward, wallNormal) * Mathf.Sign(speed) >= 0f)
+                    var exit = direction * Mathf.Sign(motion.Speed);
+                    motion.TravelYaw = Mathf.MoveTowardsAngle(motion.TravelYaw, Mathf.Atan2(exit.x, exit.z) * Mathf.Rad2Deg, RideMotion.TurnRate * dt);
+                    if (Vector3.Dot(player.transform.forward, wallNormal) * Mathf.Sign(motion.Speed) >= 0f)
                         wall = null;
                 }
-                else if (speed == 0f || !wall.Raycast(ray, out _, controller.radius + 2f * controller.skinWidth))
+                else if (motion.Speed == 0f || !wall.Raycast(ray, out _, controller.radius + 2f * controller.skinWidth))
                     wall = null;
             }
             float angle = 0f;
             if (wall != null && !leaving)
             {
-                speed = Mathf.MoveTowards(speed, 0f, (input.y * speed < 0f ? 24f : 2.5f) * dt);
-                angle = Mathf.DeltaAngle(yaw, travelYaw);
+                float along = input.y < 0f && input.x == 0f ? 1f : Vector3.Dot(direction.normalized, motion.Velocity.normalized);
+                bool braking = input != Vector2.zero && ((input.y < 0f) != (motion.Speed < 0f) || along < -0.01f);
+                if (!airborne && !braking && along > 0.01f)
+                    motion.Accelerate(input * along, dt, TopSpeed, player.IsDush);
+                else
+                    motion.Speed = Mathf.MoveTowards(motion.Speed, 0f, (braking ? RideMotion.Brake : 2.5f) * dt);
+                angle = Mathf.DeltaAngle(yaw, motion.TravelYaw);
             }
             else if (direction != Vector3.zero)
             {
                 angle = Vector3.SignedAngle(player.transform.forward, input.y < 0f ? -direction : direction, Vector3.up);
             }
-            float turn = Mathf.Clamp(angle, -limit, limit);
+
+            float turn = motion.Step(yaw, angle, input, dt, Racing, wall == null && !leaving && !airborne,
+                player.IsDush, player.gravity * scooter.Downhill);
             if (turn != 0f)
-            {
                 player.SetRotation(Quaternion.AngleAxis(turn, Vector3.up) * player.transform.rotation);
-                yaw = player.transform.eulerAngles.y;
-            }
-
-            if (wall == null && !leaving && !airborne)
-            {
-                if (rebounding && input.y >= 0f)
-                    speed = Mathf.MoveTowards(speed, 0f, CoastDeceleration * dt);
-                else if (input == Vector2.zero)
-                {
-                    float gravity = player.gravity * scooter.Downhill;
-                    if (speed * gravity <= 0f)
-                        speed = Mathf.MoveTowards(speed, 0f, CoastDeceleration * dt);
-                    speed = Mathf.Clamp(speed + gravity * dt, -ReverseSpeed, TopSpeed);
-                }
-                else
-                {
-                    float throttle = Mathf.Clamp01(input.magnitude);
-                    float target = input.y < 0f ? -ReverseSpeed : throttle * (player.IsDush ? TopSpeed : CruiseSpeed);
-                    speed = Mathf.MoveTowards(speed, target, (target * speed < 0f ? 24f : 10f) * dt);
-                }
-
-                rebounding &= speed < 0f && input.y >= 0f;
-                float gripRate = Mathf.Lerp(240f, 100f, Mathf.InverseLerp(CruiseSpeed, MinGripSpeed, speed));
-                travelYaw = Mathf.Abs(speed) < 1f ? yaw : Mathf.MoveTowardsAngle(travelYaw, yaw, gripRate * dt);
-            }
-
-            float slip = Mathf.DeltaAngle(travelYaw, yaw);
-            float lean = Mathf.Clamp(turn / limit + slip / 45f, -1f, 1f);
-            steer = Mathf.MoveTowards(steer, lean, 5f * dt);
 
             var origin = player.transform.position;
-            moveDirection = Quaternion.Euler(0f, travelYaw, 0f) * Vector3.forward;
+            moveDirection = Quaternion.Euler(0f, motion.TravelYaw, 0f) * Vector3.forward;
             // 一度の移動で階段の二段先にぶつからないようにする。
-            int steps = airborne ? 1 : Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(speed) * dt / MaxGroundStep));
+            int steps = airborne ? 1 : Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(motion.Speed) * dt / MaxGroundStep));
             float stepTime = dt / steps;
             for (int i = 0; i < steps; i++)
-                player.MoveCharacterController(moveDirection * (speed * stepTime));
+                player.MoveCharacterController(moveDirection * (motion.Speed * stepTime));
             moveDirection = Vector3.zero;
             var delta = player.transform.position - origin;
             var local = player.transform.InverseTransformDirection(delta);
             travel += local;
-            motorSpeed = airborne || input != Vector2.zero ? Mathf.Abs(speed) : 0f;
-            scooter.Animate(local.z, steer);
-            return Mathf.Abs(speed);
+            motorSpeed = airborne || input != Vector2.zero ? Mathf.Abs(motion.Speed) : 0f;
+            scooter.Animate(local.z, motion.Steer);
+            return Mathf.Abs(motion.Speed);
         }
 
         internal float UpdateGround(Vector3 normal, Vector3? lastGround)
         {
             var previous = groundNormal;
             groundNormal = lastGround.HasValue ? normal : Vector3.up;
-            if (speed < 8f || !lastGround.HasValue)
+            if (!lastGround.HasValue)
                 return 0f;
 
             var direction = player.transform.position - lastGround.Value;
@@ -206,8 +185,7 @@ namespace CRC3D3.FieldJump
                 return 0f;
 
             float slope = -Vector3.Dot(direction, previous) / previous.y;
-            float verticalSpeed = speed * slope / Mathf.Sqrt(1f + slope * slope);
-            return verticalSpeed >= 3f ? verticalSpeed : 0f;
+            return motion.LaunchSpeed(slope);
         }
 
         internal void HitWall(ControllerColliderHit hit)
@@ -218,7 +196,7 @@ namespace CRC3D3.FieldJump
                 return;
             normal.y = 0f;
             normal.Normalize();
-            float impact = -Vector3.Dot(moveDirection, normal) * speed;
+            float impact = -Vector3.Dot(moveDirection, normal) * motion.Speed;
             if (impact <= 0f)
                 return;
 
@@ -230,17 +208,17 @@ namespace CRC3D3.FieldJump
             if (Mathf.Abs(along) < 0.1f)
             {
                 wall = null;
-                speed = -Mathf.Sign(speed) * Mathf.Clamp((impact - 4f) * 0.4f, 0f, ReverseSpeed);
-                rebounding = speed < 0f;
+                motion.Speed = -Mathf.Sign(motion.Speed) * Mathf.Clamp((impact - 4f) * 0.4f, 0f, RideMotion.ReverseSpeed);
+                motion.Rebounding = motion.Speed < 0f;
                 return;
             }
 
             wall = hit.collider;
-            rebounding = false;
+            motion.Rebounding = false;
             wallNormal = normal;
-            speed *= Mathf.Abs(along);
+            motion.Speed *= Mathf.Abs(along);
             moveDirection = tangent * Mathf.Sign(along);
-            travelYaw = Mathf.Atan2(moveDirection.x, moveDirection.z) * Mathf.Rad2Deg;
+            motion.TravelYaw = Mathf.Atan2(moveDirection.x, moveDirection.z) * Mathf.Rad2Deg;
         }
 
         internal void Apply(Transform root, float bend, FieldFloor floor)
@@ -250,13 +228,14 @@ namespace CRC3D3.FieldJump
                 pose = new RidePose(root);
                 passengerPose = null;
             }
-            float ratio = Mathf.Clamp01(speed / TopSpeed);
+            float ratio = Mathf.Clamp01(motion.Speed / TopSpeed);
             var velocity = Time.deltaTime > 0f ? travel / Time.deltaTime : Vector3.zero;
-            Sound.Update(velocity, floor != null, motorSpeed, steer);
+            Sound.Update(velocity, floor != null, motorSpeed, motion.Steer, TopSpeed);
             travel = Vector3.zero;
             motorSpeed = 0f;
-            scooter.Align(floor, -steer * ratio * 12f);
-            pose.Apply(scooter.Root, ratio, steer, bend);
+            scooter.Align(floor, -motion.Steer * ratio * 12f);
+            pose.Apply(scooter.Root, ratio, motion.Steer, bend);
+            wind.UpdateSkirts();
             if (Passenger is null)
                 return;
             if (!CanBoard(Passenger) || !player.ChaserList.Contains(Passenger))
@@ -271,7 +250,8 @@ namespace CRC3D3.FieldJump
             body.AddMoveControllerDelta(delta);
             if (passengerPose == null || passengerPose.Root != body.m_trBones)
                 passengerPose = new RidePose(body.m_trBones, pose, body.IsHiheel);
-            passengerPose.Apply(scooter.Root, ratio, steer, bend);
+            passengerPose.Apply(scooter.Root, ratio, motion.Steer, bend);
+            passengerWind.UpdateSkirts();
         }
 
         internal void Restore()
@@ -295,19 +275,41 @@ namespace CRC3D3.FieldJump
                 camera.aroundAngle = new Vector2(camera.aroundAngle.x, initialPitch);
         }
 
-        private sealed class RideWind
+        internal sealed class RideWind
         {
             private readonly Transform anchor;
-            private readonly List<(IAnchorInertiaSwitchable bone, MagicaCloth2.MagicaCloth cloth,
+            private readonly DynamicSkirtBone[] skirts;
+            private readonly float? skirtInertia = Plugin.ReduceSkirtSway ? 0.08f : (float?)null;
+            private readonly Dictionary<MagicaCloth2.MagicaCloth, (IAnchorInertiaSwitchable bone,
                 float original, float wind, float? inertia)> originals =
-                new List<(IAnchorInertiaSwitchable, MagicaCloth2.MagicaCloth, float, float, float?)>();
+                new Dictionary<MagicaCloth2.MagicaCloth, (IAnchorInertiaSwitchable, float, float, float?)>();
 
-            internal RideWind(Maid maid)
+            internal RideWind(Maid maid) : this(maid.body0, maid.transform)
             {
-                if (maid == null || maid.body0 == null)
-                    return;
-                anchor = maid.transform;
-                foreach (var hair in maid.body0.GetComponentsInChildren<DynamicYureBone>())
+                ApplyHair(maid.body0);
+            }
+
+            internal RideWind(TBody body, Transform anchor)
+            {
+                this.anchor = anchor;
+                skirts = body.GetComponentsInChildren<DynamicSkirtBone>(true);
+            }
+
+            internal void UpdateSkirts()
+            {
+                foreach (var skirt in skirts)
+                {
+                    if (skirt == null || !skirt.isActiveAndEnabled || skirt.NowPhysicsType != DynamicSkirtBone.SkirtPhysicType.CRC)
+                        continue;
+                    var bone = skirt.DynamicCRCSkirtBone;
+                    if (bone != null)
+                        Apply(bone, bone.MagicaBoneCloth2, wind: 5f, inertia: skirtInertia);
+                }
+            }
+
+            private void ApplyHair(TBody body)
+            {
+                foreach (var hair in body.GetComponentsInChildren<DynamicYureBone>())
                 {
                     if (!hair.isActiveAndEnabled || !hair.IsMagicaCloth2Mode ||
                         (hair.mpn != MPN.hairf && hair.mpn != MPN.hairr && hair.mpn != MPN.hairt && hair.mpn != MPN.hairs))
@@ -316,14 +318,6 @@ namespace CRC3D3.FieldJump
                     // 乗員を基準にすると、高速移動が髪の瞬間移動と判定されなくなる。
                     if (bone != null && bone.IsInitialized)
                         Apply(bone, bone.Cloth, wind: 1.5f, inertia: 0.35f);
-                }
-                foreach (var skirt in maid.body0.GetComponentsInChildren<DynamicSkirtBone>())
-                {
-                    if (!skirt.isActiveAndEnabled || skirt.NowPhysicsType != DynamicSkirtBone.SkirtPhysicType.CRC)
-                        continue;
-                    var bone = skirt.DynamicCRCSkirtBone;
-                    if (bone != null)
-                        Apply(bone, bone.MagicaBoneCloth2, wind: 5f, inertia: Plugin.ReduceSkirtSway ? 0.08f : (float?)null);
                 }
             }
 
@@ -334,7 +328,8 @@ namespace CRC3D3.FieldJump
                 var settings = cloth.SerializeData.wind;
                 if (!inertia.HasValue && settings.movingWind >= wind)
                     return;
-                originals.Add((bone, cloth, settings.movingWind, wind, inertia));
+                if (!originals.ContainsKey(cloth))
+                    originals.Add(cloth, (bone, settings.movingWind, wind, inertia));
                 settings.movingWind = Mathf.Max(settings.movingWind, wind);
                 if (inertia.HasValue)
                     bone.ChangeInertia(inertia.Value, anchor);
@@ -344,8 +339,10 @@ namespace CRC3D3.FieldJump
 
             internal void Restore()
             {
-                foreach (var (bone, cloth, original, wind, inertia) in originals)
+                foreach (var entry in originals)
                 {
+                    var cloth = entry.Key;
+                    var (bone, original, wind, inertia) = entry.Value;
                     if (cloth == null || bone is MagicaCloth2DynamicBoneController hair && !hair.IsInitialized)
                         continue;
                     var data = cloth.SerializeData;

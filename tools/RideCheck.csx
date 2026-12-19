@@ -151,6 +151,7 @@ public static class RideCheck
                 range.Encapsulate(head.InverseTransformPoint(tip.position));
         }
         throttle = KeyCode.None;
+        UnityEngine.Object.Destroy(flat);
         Check(front.size.y > 0.002f && front.size.y < 0.03f && rear.size.y > 0.002f && rear.size.y < 0.03f,
             "定速走行中も二人が軽く膝を曲げ伸ばしする");
         if (tip == null)
@@ -166,8 +167,8 @@ public static class RideCheck
     private static System.Collections.IEnumerator CheckDrift(PlayerMoveController p, ChaserMoveController follower,
         BoxCollider track, WaitForEndOfFrame wait)
     {
-        track.size = new Vector3(200f, 1f, 200f);
-        var start = track.transform.position + Vector3.back * 90f;
+        track.size = new Vector3(400f, 1f, 400f);
+        var start = track.transform.position + Vector3.back * 150f;
         p.StopMovementImmediately();
         p.SetPos(start + Vector3.up * 0.05f);
         if (follower != null)
@@ -182,11 +183,11 @@ public static class RideCheck
         throttle = KeyCode.W;
         if (!GameMain.ConfigManager.game.DefaultMoveRun)
             turn = KeyCode.LeftShift;
-        for (int i = 0; i < 250; i++) yield return wait;
+        for (int i = 0; i < 350; i++) yield return wait;
         float from = p.transform.position.z;
         for (int i = 0; i < 30; i++) yield return wait;
-        float speed = (p.transform.position.z - from) * 2f;
-        Check(Mathf.Abs(speed - 40f) < 0.1f, "高速走行の最高速度 " + speed + " m/s");
+        float speedKmh = (p.transform.position.z - from) * 2f * 3.6f;
+        Check(Mathf.Abs(speedKmh - 144f) < 0.36f, "レース外の最高速度 " + speedKmh + " km/h");
         var skid = Sound(p, "Skid");
         var scrape = Sound(p, "Scrape");
         var skidStart = Sound(p, "SkidStart");
@@ -237,7 +238,8 @@ public static class RideCheck
         throttle = KeyCode.W;
         for (int i = 0; i < 30; i++) yield return wait;
         var corner = p.transform.position;
-        Check(skid.isPlaying, "地上の高速急旋回でもドリフト音");
+        Check(p.transform.forward.z > 0.99f, "レース外は最高速でも前進入力だけで0.5秒で90度旋回");
+        Check(skid.isPlaying, "レース外の最高速で急旋回するとドリフト音");
         for (int i = 0; i < 5; i++) yield return wait;
         Check(p.transform.forward.z > 0.99f && p.transform.position.x > corner.x + 0.8f &&
             p.transform.position.z > corner.z + 1f, "高速走行中の急旋回で横滑り");
@@ -277,6 +279,7 @@ public static class RideCheck
             Check(contact.z > center.z - 0.4f && contact.z < center.z, "壁の手前で接触 " + angle + "度");
             if (angle != 0f)
             {
+                throttle = turn = KeyCode.None;
                 for (int i = 0; i < 12; i++) yield return wait;
                 var slide = p.transform.position - contact;
                 Check(slide.x > 1.3f && slide.x < 2.2f && Mathf.Abs(slide.z) < 0.05f,
@@ -285,8 +288,7 @@ public static class RideCheck
                 for (int i = 0; i < 12; i++) yield return wait;
                 float next = p.transform.position.x - midway.x;
                 Check(next > 1f && next < slide.x && p.transform.forward.x > 0.98f,
-                    "壁を擦ると徐々に減速して車体が壁と平行になる");
-                throttle = turn = KeyCode.None;
+                    "アクセルを離すと壁沿いに減速して車体が壁と平行になる");
                 for (int i = 0; i < 45; i++) yield return wait;
                 Check(p.transform.position.x > center.x + 13f && Mathf.Abs(p.transform.position.z - contact.z) < 0.1f,
                     "壁の端を抜けても壁沿いの慣性で進む");
@@ -305,6 +307,10 @@ public static class RideCheck
                 for (int i = 0; i < 20; i++) yield return wait;
                 Check(Vector3.Distance(stopped, contact) < 0.03f &&
                     Vector3.Distance(p.transform.position, stopped) < 0.005f, "壁を押し続けても跳ね続けない");
+                p.Camera.aroundAngle = new Vector2(45f, 12f);
+                for (int i = 0; i < 60; i++) yield return wait;
+                var restart = p.transform.position - stopped;
+                Check(restart.x > 3f && Mathf.Abs(restart.z) < 0.05f, "停止後も壁に接したまま斜め前に入力すると壁沿いに発進できる");
             }
             throttle = turn = KeyCode.None;
         }
@@ -377,7 +383,7 @@ public static class RideCheck
             else
             {
                 Check(peak > 1f && peak < 1.9f && end.z > 39f && Mathf.Abs(end.y) < 0.03f,
-                    "最高速で頂上から飛び出し、前進したまま着地する " + peak + " m");
+                    "高速で頂上から飛び出し、前進したまま着地する " + peak + " m");
                 Check(quiet && sound.isPlaying, "空中で転がり音が止まり、着地で再開");
             }
             throttle = turn = KeyCode.None;

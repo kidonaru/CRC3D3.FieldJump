@@ -1,0 +1,92 @@
+using UnityEngine;
+
+namespace CRC3D3.FieldJump
+{
+    internal struct RideMotion
+    {
+        internal const float TurnRate = 180f;
+        internal const float Brake = 24f;
+        internal const float Acceleration = 10f;
+        internal const float DriftStartSpeed = 6f;
+        internal const float ReverseSpeed = 3f;
+        internal const float FieldTopSpeed = 40f;
+        internal const float RaceTurnLimit = 100f / 3.6f;
+        private const float CruiseSpeed = 10f;
+        private const float MinGripSpeed = 30f;
+        private const float TopSpeedTurnRate = 30f;
+        private const float CoastDeceleration = 6f;
+
+        internal float Speed, TravelYaw, Steer;
+        internal bool Rebounding;
+        internal Vector3 Velocity
+        {
+            get => Quaternion.Euler(0f, TravelYaw, 0f) * Vector3.forward * Speed;
+            set
+            {
+                float magnitude = value.magnitude;
+                if (magnitude > .01f)
+                    TravelYaw = Mathf.Atan2(value.x, value.z) * Mathf.Rad2Deg;
+                Speed = Mathf.Min(magnitude, Plugin.RaceTopSpeed);
+                Rebounding = false;
+            }
+        }
+
+        internal void Accelerate(Vector2 input, float dt, float top, bool dash)
+        {
+            float throttle = Mathf.Clamp01(input.magnitude);
+            float target = input.y < 0f ? -ReverseSpeed : throttle * (dash ? top : CruiseSpeed);
+            Speed = Mathf.MoveTowards(Speed, target, (target * Speed < 0f ? Brake : Acceleration) * dt);
+        }
+
+        internal float Step(float yaw, float angle, Vector2 input, float dt, bool racing, bool onRoad,
+            bool dash = true, float downhill = 0f)
+        {
+            float top = racing ? Plugin.RaceTopSpeed : FieldTopSpeed;
+            float initialSlip = Mathf.DeltaAngle(TravelYaw, yaw);
+            bool sliding = Mathf.Abs(Speed * Mathf.Sin(initialSlip * Mathf.Deg2Rad)) >= DriftStartSpeed;
+            float limit = TurnRate * dt;
+            bool initiatingDrift = Mathf.Abs(input.x) >= .5f && input.x * angle > 0f && Mathf.Abs(angle) >= 15f;
+            if (racing && onRoad && Speed > RaceTurnLimit && !initiatingDrift && !sliding)
+            {
+                float speedRatio = Mathf.InverseLerp(RaceTurnLimit, top, Speed);
+                limit = Mathf.Lerp(TurnRate, TopSpeedTurnRate, speedRatio) * dt;
+            }
+            float turn = Mathf.Clamp(angle, -limit, limit);
+            yaw += turn;
+            if (onRoad)
+            {
+                if (Rebounding && input.y >= 0f)
+                    Speed = Mathf.MoveTowards(Speed, 0f, CoastDeceleration * dt);
+                else if (input == Vector2.zero)
+                {
+                    if (Speed * downhill <= 0f)
+                        Speed = Mathf.MoveTowards(Speed, 0f, CoastDeceleration * dt);
+                    Speed = Mathf.Clamp(Speed + downhill * dt, -ReverseSpeed, top);
+                }
+                else
+                    Accelerate(input, dt, top, dash);
+
+                Rebounding &= Speed < 0f && input.y >= 0f;
+                float gripRate = Mathf.Lerp(240f, 100f, Mathf.InverseLerp(CruiseSpeed, MinGripSpeed, Speed));
+                // 切り込みで横滑りが増す間だけグリップを緩め、切り戻しには効かせない。
+                if (racing && Plugin.ReduceGripOnTurnIn && !sliding && Speed > MinGripSpeed &&
+                    Mathf.Abs(turn) > gripRate * dt && turn * initialSlip >= 0f)
+                {
+                    float fullAssistSpeed = Mathf.Min(top, 180f / 3.6f);
+                    gripRate *= Mathf.Lerp(1f, .85f, Mathf.InverseLerp(fullAssistSpeed * .8f, fullAssistSpeed, Speed));
+                }
+                TravelYaw = Mathf.Abs(Speed) < 1f ? yaw : Mathf.MoveTowardsAngle(TravelYaw, yaw, gripRate * dt);
+            }
+            float slip = Mathf.DeltaAngle(TravelYaw, yaw);
+            float lean = Mathf.Clamp(turn / limit + slip / 45f, -1f, 1f);
+            Steer = Mathf.MoveTowards(Steer, lean, 5f * dt);
+            return turn;
+        }
+
+        internal float LaunchSpeed(float slope)
+        {
+            float vertical = Speed * slope / Mathf.Sqrt(1f + slope * slope);
+            return Speed >= 8f && vertical >= 3f ? vertical : 0f;
+        }
+    }
+}

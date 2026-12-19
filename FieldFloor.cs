@@ -9,6 +9,7 @@ namespace CRC3D3.FieldJump
     // 背景の描画メッシュはゲームの物理環境に干渉しない別シーンで調べる。
     internal sealed class FieldGeometry
     {
+        private const int CameraLayer = 1;
         private readonly List<MeshRenderer> surfaces = new List<MeshRenderer>();
         private readonly List<(MeshRenderer renderer, Bounds bounds)> background = new List<(MeshRenderer, Bounds)>();
         private readonly List<MeshRenderer> cameraNearby = new List<MeshRenderer>();
@@ -160,10 +161,24 @@ namespace CRC3D3.FieldJump
         }
 
 
+        internal GameObject AddCameraBox(BoxCollider source)
+        {
+            if (!scene.IsValid())
+                Collect();
+            var obj = new GameObject(source.name) { layer = CameraLayer };
+            SceneManager.MoveGameObjectToScene(obj, scene);
+            var t = source.transform;
+            obj.transform.SetPositionAndRotation(t.position, t.rotation);
+            obj.transform.localScale = t.lossyScale;
+            var box = obj.AddComponent<BoxCollider>();
+            box.center = source.center;
+            box.size = source.size;
+            return obj;
+        }
+
         internal float CameraDistance(Vector3 origin, Vector3 direction, float distance)
         {
             const float radius = 0.15f;
-            const int cameraLayer = 1;
             if (!scene.IsValid())
                 Collect();
             if (Vector3.Distance(origin, cameraCenter) + distance + radius > cameraRange)
@@ -203,12 +218,12 @@ namespace CRC3D3.FieldJump
                     moved = true;
                 }
                 var obj = collider.gameObject;
-                obj.layer = cameraLayer;
+                obj.layer = CameraLayer;
                 cameraProbes.Add(obj);
             }
             if (moved)
                 Physics.SyncTransforms();
-            return scene.GetPhysicsScene().SphereCast(origin, radius, direction, out var hit, distance, 1 << cameraLayer)
+            return scene.GetPhysicsScene().SphereCast(origin, radius, direction, out var hit, distance, 1 << CameraLayer)
                 ? hit.distance : distance;
         }
 

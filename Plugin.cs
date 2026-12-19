@@ -15,20 +15,45 @@ namespace CRC3D3.FieldJump
         private static ConfigEntry<KeyCode> jumpKey;
         private static ConfigEntry<KeyCode> rideKey;
         private static ConfigEntry<KeyCode> passengerKey;
+        private static ConfigEntry<KeyCode> returnToCheckpointKey;
+        private static ConfigEntry<float> raceTopSpeedKmh;
+        private static ConfigEntry<bool> reduceGripOnTurnIn;
+        private static ConfigEntry<bool> hideMobs;
+        private static ConfigFile records;
         private static ConfigEntry<float> height;
         private static ConfigEntry<bool> adjustFollow;
         private static ConfigEntry<float> warpDistance;
         private static ConfigEntry<bool> reduceSkirtSway;
         private static ConfigEntry<bool> avoidWalls;
+        private Speedometer speedometer;
 
         internal static bool AvoidWalls => avoidWalls.Value;
         internal static bool ReduceSkirtSway => reduceSkirtSway.Value;
+        internal static float JumpHeight => height.Value;
+        internal static float RaceTopSpeed => raceTopSpeedKmh.Value / 3.6f;
+        internal static bool ReduceGripOnTurnIn => reduceGripOnTurnIn.Value;
+        internal static bool HideMobs => hideMobs.Value;
+
+        internal static ConfigEntry<int> PersonalBestTimeMs()
+        {
+            string speed = raceTopSpeedKmh.Value.ToString(System.Globalization.CultureInfo.InvariantCulture).Replace('.', '_');
+            return records.Bind(StreetRace.RaceId, $"BestTimeMs_{speed}Kmh", 0,
+                "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
+        }
 
         private void Awake()
         {
+            records = new ConfigFile(System.IO.Path.Combine(Paths.ConfigPath, "CRC3D3.FieldJump.records.cfg"), false);
             jumpKey = Config.Bind("Input", "Jump", KeyCode.Space, "フィールドでジャンプするキー");
             rideKey = Config.Bind("Input", "Ride", KeyCode.B, "フィールドで電動キックボードに乗り降りするキー");
             passengerKey = Config.Bind("Input", "Passenger", KeyCode.Q, "同行メイドをキックボードの後ろに乗せる・降ろすキー");
+            returnToCheckpointKey = Config.Bind("Input", "ReturnToCheckpoint", KeyCode.Backspace, "レースで直前のチェックポイントに戻るキー");
+            raceTopSpeedKmh = Config.Bind(StreetRace.RaceId, "TopSpeedKmh", 200f, new ConfigDescription(
+                "レース中のキックボードの最高速度（km/h）", new AcceptableValueRange<float>(36f, 216f)));
+            reduceGripOnTurnIn = Config.Bind(StreetRace.RaceId, "ReduceGripOnTurnIn", false,
+                "レース中に高速で切り込んだとき、グリップを緩めて横滑りしやすくする");
+            hideMobs = Config.Bind(StreetRace.RaceId, "HideMobs", true,
+                "レース中だけフィールドのモブとメインメイド以外のNPCを非表示にする");
             reduceSkirtSway = Config.Bind("Motion", "ReduceSkirtSway", true,
                 "ジャンプ中、ダッシュ中、乗車中にスカートの揺れを抑える");
             height = Config.Bind("Jump", "Height", 1.8f, new ConfigDescription(
@@ -41,11 +66,26 @@ namespace CRC3D3.FieldJump
                 "フィールドの三人称視点で壁が主人公を遮るとカメラを近づける");
             Harmony.CreateAndPatchAll(typeof(Plugin));
             Harmony.CreateAndPatchAll(typeof(FieldCamera));
+            Harmony.CreateAndPatchAll(typeof(RaceEntry));
         }
 
-        private static bool CanControl(PlayerMoveController player) =>
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+            var player = PlayerMoveController.Instance;
+            if (player == null || !player.isActiveAndEnabled || !player.IsFieldCameraMode ||
+                !player.inputEnabled || !player.TryGetComponent<Jump>(out var jump) || jump.Ride == null)
+                return;
+            speedometer ??= new Speedometer();
+            speedometer.Draw(jump.Ride);
+        }
+
+        private void OnDestroy() => speedometer?.Dispose();
+
+        internal static bool CanControl(PlayerMoveController player) =>
             player.inputEnabled && !player.IsInputLocked && !player.IsMoveSuppressed &&
-            player.playerInput.currentMode == PlayerInput.Mode.Move && !player.IsStartEvent;
+            player.playerInput.currentMode == PlayerInput.Mode.Move && (!player.IsStartEvent || RaceEntry.InRange(player));
 
         internal static bool CanUseField(BaseMoveController actor, PlayerMoveController player) =>
             player != null && actor.CharacterController.enabled && !actor.IsHoldingNow &&
@@ -65,7 +105,7 @@ namespace CRC3D3.FieldJump
                 jump.Dismount();
                 return true;
             }
-            ___m_ForwardSpeed = jump.Ride.Drive(jump.InFlight);
+            ___m_ForwardSpeed = jump.WaitingForStart ? 0f : jump.Ride.Drive(jump.InFlight);
             return false;
         }
 
@@ -119,13 +159,15 @@ namespace CRC3D3.FieldJump
                     player.TryGetComponent<Jump>(out var leader) && leader.Ride == null && leader.TryBringNear(chaser))
                     return false;
 
-                bool pressed = chaser == null && canMove && Scourt.Utility.InputUtility.GetKeyDown(jumpKey.Value);
+                bool pressed = chaser == null && canMove && !jump.WaitingForStart && Scourt.Utility.InputUtility.GetKeyDown(jumpKey.Value);
                 jump.Step(actor, pressed, height.Value);
                 if (chaser == null && canMove && !player.IsSetMovePoint)
                 {
-                    if (Scourt.Utility.InputUtility.GetKeyDown(rideKey.Value))
+                    if (jump.Race != null && Scourt.Utility.InputUtility.GetKeyDown(returnToCheckpointKey.Value))
+                        jump.Race.Recover();
+                    else if (Scourt.Utility.InputUtility.GetKeyDown(rideKey.Value))
                         jump.ToggleRide(player);
-                    else if (jump.Ride != null && Scourt.Utility.InputUtility.GetKeyDown(passengerKey.Value))
+                    else if (jump.Ride != null && jump.Race == null && Scourt.Utility.InputUtility.GetKeyDown(passengerKey.Value))
                         jump.TogglePassenger();
                 }
                 jump.UpdateSkirt(ReduceSkirtSway);
@@ -271,6 +313,30 @@ namespace CRC3D3.FieldJump
 
         internal bool InFlight => phase == Phase.Flight || phase == Phase.SecondFlight;
         internal Ride Ride { get; private set; }
+        internal StreetRace Race { get; set; }
+        internal bool WaitingForStart => Race != null && Race.Waiting;
+
+        internal bool CanStartRace => Race == null && phase == Phase.Ground;
+
+        internal void StartRace(PlayerMoveController player)
+        {
+            foreach (var result in GetComponents<StreetRace>())
+                result.StopRace();
+            Race = gameObject.AddComponent<StreetRace>();
+            Race.Begin(player, this);
+        }
+
+        internal void PlaceRider(PlayerMoveController player, Vector3 point, Vector3 direction)
+        {
+            ResetJump();
+            direction.y = 0f;
+            var rotation = Quaternion.LookRotation(direction);
+            Ride ??= new Ride(player, this);
+            player.Camera.aroundAngle = new Vector2(rotation.eulerAngles.y, 12f);
+            player.SetRotation(rotation);
+            player.maid.body0.AddMoveControllerDelta(point - transform.position);
+            Ride.Recover(point);
+        }
 
         private void OnControllerColliderHit(ControllerColliderHit hit) => Ride?.HitWall(hit);
 
@@ -285,7 +351,7 @@ namespace CRC3D3.FieldJump
             }
             horizontalVelocity = Vector3.zero;
             UpdateSkirt(false);
-            Ride = new Ride(player);
+            Ride = new Ride(player, this);
         }
 
         internal void TogglePassenger()
@@ -303,6 +369,7 @@ namespace CRC3D3.FieldJump
 
         internal void Dismount()
         {
+            Race?.StopRace();
             if (Ride == null)
                 return;
             Ride.Destroy();
@@ -477,7 +544,11 @@ namespace CRC3D3.FieldJump
             elapsed += dt;
             if (!InFlight)
             {
-                bool grounded = floor.Find(transform.position, 0.35f, 0.25f, out float ground, out var normal);
+                // 高架の下り勾配で前フレームの移動分だけ路面が下がる。
+                float below = .25f;
+                if (Race != null && lastGround.HasValue)
+                    below += .3f * Vector3.Distance(lastGround.Value, transform.position);
+                bool grounded = floor.Find(transform.position, 0.35f, below, out float ground, out var normal);
                 bool rolling = phase == Phase.Ground || phase == Phase.Landing;
                 float lift = Ride?.UpdateGround(normal, rolling && !pressed ? lastGround : null) ?? 0f;
                 if (grounded)
