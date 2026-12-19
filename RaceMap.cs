@@ -213,18 +213,42 @@ namespace CRC3D3.FieldJump
                 }
 
                 var tint = GUI.color;
-                GUI.color = Navy;
-                GUI.DrawTexture(Area(0, 0, width, height + 118), Texture2D.whiteTexture);
-                GUI.color = Blue;
-                GUI.DrawTexture(Area(0, 0, width, 4), Texture2D.whiteTexture);
-                GUI.color = tint;
+                void Fill(float x, float y, float w, float h, Color color)
+                {
+                    GUI.color = color;
+                    GUI.DrawTexture(Area(x, y, w, h), Texture2D.whiteTexture);
+                    GUI.color = tint;
+                }
+
+                Fill(0, 0, width, height + 200, Navy);
+                Fill(0, 0, width, 4, Blue);
                 Caption(Area(18, 4, 180, 48), "コース全体図", 21, Color.white, TextAnchor.MiddleLeft);
                 Caption(Area(width - 140, 4, 122, 48), length, 20, Blue, TextAnchor.MiddleRight);
                 GUI.DrawTexture(Area(0, 52, width, height), Map);
                 var start = MapPoint(StartPoint) * 2f;
                 Caption(Area(start.x - 115, 52 + start.y - 13, 96, 26), "START", 16, Lime, TextAnchor.MiddleRight);
-                Caption(Area(18, height + 52, 126, 66), "自己ベスト", 19, Ice, TextAnchor.MiddleLeft);
-                Caption(Area(144, height + 52, width - 162, 66), best.Value == 0 ? "記録なし" : Clock(best.Value),
+
+                float row = height + 52;
+                var selected = Plugin.Difficulty;
+                var levels = RaceDifficulties.Levels;
+                Caption(Area(18, row + 6, 150, 24), "←/→ 難易度", 14, Ice, TextAnchor.MiddleLeft);
+                Caption(Area(width - 178, row + 6, 160, 24), $"最高速 {selected.Level().Kmh} km/h", 15, Blue,
+                    TextAnchor.MiddleRight);
+                const float segment = 86f;
+                for (int i = 0; i < levels.Length; i++)
+                {
+                    bool on = i == (int)selected;
+                    float x = 40 + i * (segment + 3);
+                    Fill(x, row + 34, segment, 40, on ? Lime : Slate);
+                    Caption(Area(x, row + 34, segment, 40), levels[i].Label, 18, on ? Navy : Ice, TextAnchor.MiddleCenter);
+                }
+                if (selected > 0)
+                    Caption(Area(14, row + 34, 26, 40), "◀", 16, Lime, TextAnchor.MiddleCenter);
+                if ((int)selected < levels.Length - 1)
+                    Caption(Area(width - 40, row + 34, 26, 40), "▶", 16, Lime, TextAnchor.MiddleCenter);
+
+                Caption(Area(18, row + 82, 126, 66), "自己ベスト", 19, Ice, TextAnchor.MiddleLeft);
+                Caption(Area(144, row + 82, width - 162, 66), best.Value == 0 ? "記録なし" : Clock(best.Value),
                     best.Value == 0 ? 20 : 30, Lime, TextAnchor.MiddleRight);
             }
         }

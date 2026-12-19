@@ -10,6 +10,7 @@ namespace CRC3D3.FieldJump
         private static readonly Color Mint = new Color(.1f, .93f, .66f);
         private static readonly Color Blue = new Color(.18f, .85f, 1f);
         private static readonly Color Amber = new Color(1f, .58f, .2f);
+        private static readonly Color Slate = new Color(.09f, .16f, .23f);
         private GUIStyle label;
         private float scale;
 
@@ -174,7 +175,7 @@ namespace CRC3D3.FieldJump
                 float time = mine ? split : rival.Finish;
                 bool dnf = float.IsInfinity(time);
                 float row = 142 + (i - 1) * 39;
-                Bar(-194, row, 388, 36, mine ? Blue : new Color(.09f, .16f, .23f));
+                Bar(-194, row, 388, 36, mine ? Blue : Slate);
                 Bar(-194, row, 6, 36, mine ? Color.white : RivalColors[rival.ColorIndex]);
                 var ink = mine ? Navy : Color.white;
                 Text(-188, row, 56, 36, i.ToString("00"), 18, ink);

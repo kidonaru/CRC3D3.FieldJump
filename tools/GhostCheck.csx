@@ -7,7 +7,6 @@ using BepInEx.Configuration;
 
 public static class GhostCheck
 {
-    private const float TestSpeedKmh = 123.4f;
     private const float Step = 1f / 60f;
     public static string Result = "";
     private static Vector3[] path;
@@ -83,7 +82,7 @@ public static class GhostCheck
             Result = "フィールドの三人称視点で、キックボードを降りて手を離してください。";
             yield break;
         }
-        var speedSetting = Traverse.Create(plugin).Field("raceTopSpeedKmh").GetValue<ConfigEntry<float>>();
+        var difficulty = Traverse.Create(plugin).Field("raceDifficulty").GetValue<ConfigEntryBase>();
         var records = Traverse.Create(plugin).Field("records").GetValue<ConfigFile>();
         var follower = p.ChaserList.Count == 0 ? null : p.ChaserList[0];
         var origin = p.transform.position;
@@ -91,7 +90,7 @@ public static class GhostCheck
         var angle = p.Camera.aroundAngle;
         var companion = follower == null ? Vector3.zero : follower.transform.position;
         var facing = follower == null ? Quaternion.identity : follower.transform.rotation;
-        float originalSpeed = speedSetting.Value;
+        var originalDifficulty = difficulty.BoxedValue;
         var dt = UnityEngine.Time.captureDeltaTime;
         var raceType = AccessTools.TypeByName("CRC3D3.FieldJump.StreetRace");
         var points = (System.Array)AccessTools.Field(raceType, "route").GetValue(null);
@@ -106,20 +105,25 @@ public static class GhostCheck
         Result = "";
         ConfigEntry<int> best = null;
         string ghostFile = null;
-        bool created = false;
+        bool listed = false, cleared = false;
+        int savedBest = 0;
+        byte[] savedGhost = null;
         try
         {
             // 利用者の記録を登録済みにして、保存し直しても説明が消えないようにする。
             AccessTools.Method(plugin, "PersonalBestTimeMs").Invoke(null, null);
-            speedSetting.Value = TestSpeedKmh;
+            string recordsText = System.IO.File.ReadAllText(records.ConfigFilePath);
+            difficulty.BoxedValue = System.Enum.Parse(difficulty.SettingType, "Easy");
             best = (ConfigEntry<int>)AccessTools.Method(plugin, "PersonalBestTimeMs").Invoke(null, null);
             ghostFile = (string)AccessTools.Method(plugin, "GhostPath").Invoke(null, null);
-            if (best.Value != 0 || System.IO.File.Exists(ghostFile))
-            {
-                Result = "テスト用の最高速設定に記録が残っています: " + best.Definition.Key;
-                yield break;
-            }
-            created = true;
+            listed = recordsText.Contains("\n" + best.Definition.Key + " = ");
+            savedBest = best.Value;
+            if (System.IO.File.Exists(ghostFile))
+                savedGhost = System.IO.File.ReadAllBytes(ghostFile);
+            cleared = true;
+            best.Value = 0;
+            if (savedGhost != null)
+                System.IO.File.Delete(ghostFile);
             UnityEngine.Time.captureDeltaTime = Step;
 
             var first = new List<(float Time, Vector3 Position)>();
@@ -208,14 +212,19 @@ public static class GhostCheck
                 AccessTools.Method(raceType, "StopRace").Invoke(current, null);
             if (jump != null && Traverse.Create(jump).Property("Ride").GetValue() != null)
                 AccessTools.Method(jump.GetType(), "Dismount").Invoke(jump, null);
-            if (created)
+            if (cleared)
             {
-                records.Remove(best.Definition);
+                if (listed)
+                    best.Value = savedBest;
+                else
+                    records.Remove(best.Definition);
                 records.Save();
-                if (System.IO.File.Exists(ghostFile))
+                if (savedGhost != null)
+                    System.IO.File.WriteAllBytes(ghostFile, savedGhost);
+                else if (System.IO.File.Exists(ghostFile))
                     System.IO.File.Delete(ghostFile);
             }
-            speedSetting.Value = originalSpeed;
+            difficulty.BoxedValue = originalDifficulty;
             p.StopMovementImmediately();
             p.SetPos(origin);
             p.SetRotation(rotation);

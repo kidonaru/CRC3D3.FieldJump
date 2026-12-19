@@ -16,7 +16,9 @@ namespace CRC3D3.FieldJump
         private static ConfigEntry<KeyCode> rideKey;
         private static ConfigEntry<KeyCode> passengerKey;
         private static ConfigEntry<KeyCode> returnToCheckpointKey;
-        private static ConfigEntry<float> raceTopSpeedKmh;
+        private static ConfigEntry<KeyCode> previousDifficultyKey;
+        private static ConfigEntry<KeyCode> nextDifficultyKey;
+        private static ConfigEntry<RaceDifficulty> raceDifficulty;
         private static ConfigEntry<bool> reduceGripOnTurnIn;
         private static ConfigEntry<bool> hideMobs;
         private static ConfigFile records;
@@ -30,18 +32,28 @@ namespace CRC3D3.FieldJump
         internal static bool AvoidWalls => avoidWalls.Value;
         internal static bool ReduceSkirtSway => reduceSkirtSway.Value;
         internal static float JumpHeight => height.Value;
-        internal static float RaceTopSpeed => raceTopSpeedKmh.Value / 3.6f;
+        internal static RaceDifficulty Difficulty => raceDifficulty.Value;
+        internal static float RaceTopSpeed => Difficulty.Level().Kmh / 3.6f;
         internal static bool ReduceGripOnTurnIn => reduceGripOnTurnIn.Value;
         internal static bool HideMobs => hideMobs.Value;
 
         private static string SpeedKey =>
-            raceTopSpeedKmh.Value.ToString(System.Globalization.CultureInfo.InvariantCulture).Replace('.', '_');
+            Difficulty.Level().Kmh.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         internal static ConfigEntry<int> PersonalBestTimeMs() => records.Bind(StreetRace.RaceId,
             $"BestTimeMs_{SpeedKey}Kmh", 0, "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
 
         internal static string GhostPath() =>
             System.IO.Path.Combine(Paths.ConfigPath, $"CRC3D3.FieldJump.ghost_{SpeedKey}Kmh.bin");
+
+        internal static void SelectDifficulty()
+        {
+            int step = (Scourt.Utility.InputUtility.GetKeyDown(nextDifficultyKey.Value) ? 1 : 0) -
+                (Scourt.Utility.InputUtility.GetKeyDown(previousDifficultyKey.Value) ? 1 : 0);
+            if (step != 0)
+                raceDifficulty.Value = (RaceDifficulty)Mathf.Clamp((int)Difficulty + step, 0,
+                    RaceDifficulties.Levels.Length - 1);
+        }
 
         private void Awake()
         {
@@ -50,8 +62,19 @@ namespace CRC3D3.FieldJump
             rideKey = Config.Bind("Input", "Ride", KeyCode.B, "フィールドで電動キックボードに乗り降りするキー");
             passengerKey = Config.Bind("Input", "Passenger", KeyCode.Q, "同行メイドをキックボードの後ろに乗せる・降ろすキー");
             returnToCheckpointKey = Config.Bind("Input", "ReturnToCheckpoint", KeyCode.Backspace, "レースで直前のチェックポイントに戻るキー");
-            raceTopSpeedKmh = Config.Bind(StreetRace.RaceId, "TopSpeedKmh", 200f, new ConfigDescription(
-                "レース中のキックボードの最高速度（km/h）", new AcceptableValueRange<float>(36f, 216f)));
+            previousDifficultyKey = Config.Bind("Input", "PreviousDifficulty", KeyCode.LeftArrow,
+                "スタート地点のコース全体図でレースの難易度を1段下げるキー");
+            nextDifficultyKey = Config.Bind("Input", "NextDifficulty", KeyCode.RightArrow,
+                "スタート地点のコース全体図でレースの難易度を1段上げるキー");
+            string levels = string.Join("、", System.Array.ConvertAll(
+                (RaceDifficulty[])System.Enum.GetValues(typeof(RaceDifficulty)),
+                d => $"{d} は{d.Level().Label}（最高速 {d.Level().Kmh} km/h）"));
+            raceDifficulty = Config.Bind(StreetRace.RaceId, "Difficulty", RaceDifficulty.Normal,
+                $"キックボードグランプリの難易度。{levels}。自己ベストとゴーストは難易度ごとに保存する");
+            if (!System.Enum.IsDefined(typeof(RaceDifficulty), raceDifficulty.Value))
+                raceDifficulty.Value = RaceDifficulty.Normal;
+            // 廃止した TopSpeedKmh の行を cfg から消す。
+            Config.Remove(Config.Bind(StreetRace.RaceId, "TopSpeedKmh", "").Definition);
             reduceGripOnTurnIn = Config.Bind(StreetRace.RaceId, "ReduceGripOnTurnIn", false,
                 "レース中に高速で切り込んだとき、グリップを緩めて横滑りしやすくする");
             hideMobs = Config.Bind(StreetRace.RaceId, "HideMobs", true,

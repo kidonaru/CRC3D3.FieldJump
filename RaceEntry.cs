@@ -72,6 +72,8 @@ namespace CRC3D3.FieldJump
                 Plugin.CanControl(player) && !player.IsSetMovePoint && !player.AnimationManager.IsPlayingClip;
             bool start = ready && player.IsStartEvent;
             SetPrompt(ready && !start);
+            if (promptVisible)
+                Plugin.SelectDifficulty();
             if (start)
             {
                 marker.SetActive(false);
