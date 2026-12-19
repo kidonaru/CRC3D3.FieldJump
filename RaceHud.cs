@@ -9,6 +9,7 @@ namespace CRC3D3.FieldJump
         private static readonly Color Lime = new Color(.76f, 1f, .13f);
         private static readonly Color Mint = new Color(.1f, .93f, .66f);
         private static readonly Color Blue = new Color(.18f, .85f, 1f);
+        private static readonly Color Amber = new Color(1f, .58f, .2f);
         private GUIStyle label;
         private float scale;
 
@@ -128,10 +129,17 @@ namespace CRC3D3.FieldJump
             }
             else if (passed > 0 && elapsed - split < 1.45f)
             {
-                Panel(-125, 111, 107, 34, Mint);
-                Panel(-16, 111, 141, 34, Navy);
-                Text(-125, 111, 107, 34, $"CP {passed:00} 通過", 16, Navy);
-                Text(-16, 111, 141, 34, Clock(Mathf.RoundToInt(split * 1000)), 18, Color.white);
+                float x = ghost == null ? -125 : -174;
+                Panel(x, 111, 107, 34, Mint);
+                Panel(x + 109, 111, 141, 34, Navy);
+                Text(x, 111, 107, 34, $"CP {passed:00} 通過", 16, Navy);
+                Text(x + 109, 111, 141, 34, Clock(run.SplitsMs[passed - 1]), 18, Color.white);
+                if (ghost != null)
+                {
+                    int gap = run.SplitsMs[passed - 1] - ghost.SplitsMs[passed - 1];
+                    Panel(x + 252, 111, 96, 34, Navy);
+                    Text(x + 252, 111, 96, 34, $"{gap / 1000f:+0.000;-0.000;0.000}", 18, gap <= 0 ? Mint : Amber);
+                }
             }
 
             var screen = player.Camera.GetComponent<Camera>().WorldToScreenPoint(point + Vector3.up * 6.7f);

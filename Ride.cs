@@ -29,6 +29,7 @@ namespace CRC3D3.FieldJump
         private RideMotion motion;
         internal ref RideMotion RaceMotion => ref motion;
         internal float SignedSpeed => motion.Speed;
+        internal (Quaternion Board, float Lift, float Speed, float Steer, float Crouch) Posture { get; private set; }
         private Vector3 moveDirection;
         private Vector3 groundNormal = Vector3.up;
         private Collider wall;
@@ -234,6 +235,7 @@ namespace CRC3D3.FieldJump
             travel = Vector3.zero;
             motorSpeed = 0f;
             scooter.Align(floor, -motion.Steer * ratio * 12f);
+            Posture = (scooter.Root.localRotation, scooter.Root.localPosition.y, ratio, motion.Steer, bend);
             pose.Apply(scooter.Root, ratio, motion.Steer, bend);
             wind.UpdateSkirts();
             if (Passenger is null)

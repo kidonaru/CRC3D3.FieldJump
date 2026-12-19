@@ -157,6 +157,8 @@ namespace CRC3D3.FieldJump
         private int previousBest;
         private int finishMs;
         private int place;
+        private GhostRun run, ghost;
+        private GhostRider ghostRider;
         internal bool Waiting => phase == Phase.Countdown;
         internal static Vector3 StartPoint => route[0].Position;
 
@@ -168,6 +170,10 @@ namespace CRC3D3.FieldJump
             {
                 record = Plugin.PersonalBestTimeMs();
                 previousBest = record.Value;
+                run = new GhostRun { SplitsMs = new int[gateCount] };
+                ghost = GhostRun.Load(Plugin.GhostPath());
+                if (ghost != null && (ghost.FinishMs != previousBest || ghost.SplitsMs.Length != gateCount))
+                    ghost = null;
                 foreach (var maid in RaceRival.Candidates(player))
                     opponents.Add(new Opponent(this, maid, opponents.Count));
                 if (opponents.Count == 0)
@@ -205,6 +211,8 @@ namespace CRC3D3.FieldJump
                     jump.Ride.BoardPassenger();
                 if (Plugin.HideMobs)
                     HideNpcs();
+                if (ghost != null)
+                    ghostRider = new GhostRider(player);
             }
             catch (Exception ex)
             {
@@ -265,6 +273,7 @@ namespace CRC3D3.FieldJump
             {
                 foreach (var opponent in opponents)
                     opponent.Draw();
+                ghostRider?.Show(ghost.Frames[0], transform.position);
                 if (elapsed == 0f)
                     jump.Ride.Passenger?.maid.body0.PhysicsReset();
                 elapsed += dt;
@@ -281,6 +290,17 @@ namespace CRC3D3.FieldJump
                 opponent.Draw();
             if (phase == Phase.Result)
                 return;
+            if (ghostRider != null)
+            {
+                if (ghost.TryPose(elapsed, out var frame))
+                    ghostRider.Show(frame, transform.position);
+                else
+                    ghostRider.Hide();
+            }
+            var frames = run.Frames;
+            if (frames.Count == 0 ||
+                (int)(elapsed * GhostRun.Rate) > (int)(frames[frames.Count - 1].Time * GhostRun.Rate))
+                Record();
             Vector3 current = transform.position;
             float t = Entry(target, previous, current);
             previous = current;
@@ -303,6 +323,7 @@ namespace CRC3D3.FieldJump
             last = target;
             passed++;
             split = elapsed - (1f - t) * dt;
+            run.SplitsMs[passed - 1] = Mathf.RoundToInt(split * 1000f);
             if (last < route.Length - 1)
             {
                 NextGate();
@@ -330,8 +351,24 @@ namespace CRC3D3.FieldJump
                     Debug.LogError("自己ベストの保存に失敗しました。" + ex);
                     message = "自己ベストを保存できませんでした";
                 }
+                if (frames[frames.Count - 1].Time < elapsed)
+                    Record();
+                run.FinishMs = finishMs;
+                try { run.Save(Plugin.GhostPath()); }
+                catch (Exception ex)
+                {
+                    Debug.LogError("ゴーストの保存に失敗しました。" + ex);
+                    message = "ゴーストを保存できませんでした";
+                }
             }
             Result(message);
+        }
+
+        private void Record()
+        {
+            var posture = jump.Ride.Posture;
+            run.Frames.Add(new GhostFrame(elapsed, transform.position, transform.rotation, posture.Board, posture.Lift,
+                posture.Speed, posture.Steer, posture.Crouch));
         }
 
         private static float Entry(int gate, Vector3 from, Vector3 to)
@@ -673,6 +710,8 @@ namespace CRC3D3.FieldJump
         {
             if (jump != null && jump.Race == this)
                 jump.Race = null;
+            ghostRider?.Dispose();
+            ghostRider = null;
             if (hiddenNpcs != null)
             {
                 foreach (var maid in hiddenNpcs)

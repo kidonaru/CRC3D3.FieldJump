@@ -34,12 +34,14 @@ namespace CRC3D3.FieldJump
         internal static bool ReduceGripOnTurnIn => reduceGripOnTurnIn.Value;
         internal static bool HideMobs => hideMobs.Value;
 
-        internal static ConfigEntry<int> PersonalBestTimeMs()
-        {
-            string speed = raceTopSpeedKmh.Value.ToString(System.Globalization.CultureInfo.InvariantCulture).Replace('.', '_');
-            return records.Bind(StreetRace.RaceId, $"BestTimeMs_{speed}Kmh", 0,
-                "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
-        }
+        private static string SpeedKey =>
+            raceTopSpeedKmh.Value.ToString(System.Globalization.CultureInfo.InvariantCulture).Replace('.', '_');
+
+        internal static ConfigEntry<int> PersonalBestTimeMs() => records.Bind(StreetRace.RaceId,
+            $"BestTimeMs_{SpeedKey}Kmh", 0, "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
+
+        internal static string GhostPath() =>
+            System.IO.Path.Combine(Paths.ConfigPath, $"CRC3D3.FieldJump.ghost_{SpeedKey}Kmh.bin");
 
         private void Awake()
         {

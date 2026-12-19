@@ -59,15 +59,18 @@ namespace CRC3D3.FieldJump
             mat.SetColor("_BaseColor", color);
             mat.SetFloat("_Cull", (float)CullMode.Off);
             if (color.a < 1f)
-            {
-                mat.SetFloat("_Surface", 1f);
-                mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-                mat.SetFloat("_ZWrite", 0f);
-                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                mat.renderQueue = (int)RenderQueue.Transparent;
-            }
+                Translucent(mat, depthWrite: false);
             return mat;
+        }
+
+        internal static void Translucent(Material mat, bool depthWrite)
+        {
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", depthWrite ? 1f : 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
         }
 
         internal void Road(ArraySegment<Vector3> path, bool elevated, bool fromRoof, bool toRoof)
