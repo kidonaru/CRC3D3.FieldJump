@@ -73,8 +73,8 @@ namespace CRC3D3.FieldJump
                 $"キックボードグランプリの難易度。{levels}。自己ベストとゴーストは難易度ごとに保存する");
             if (!System.Enum.IsDefined(typeof(RaceDifficulty), raceDifficulty.Value))
                 raceDifficulty.Value = RaceDifficulty.Normal;
-            // 廃止した TopSpeedKmh の行を cfg から消す。
-            Config.Remove(Config.Bind(StreetRace.RaceId, "TopSpeedKmh", "").Definition);
+            var obsoleteTopSpeed = Config.Bind(StreetRace.RaceId, "TopSpeedKmh", "");
+            Config.Remove(obsoleteTopSpeed.Definition);
             reduceGripOnTurnIn = Config.Bind(StreetRace.RaceId, "ReduceGripOnTurnIn", false,
                 "レース中に高速で切り込んだとき、グリップを緩めて横滑りしやすくする");
             hideMobs = Config.Bind(StreetRace.RaceId, "HideMobs", true,

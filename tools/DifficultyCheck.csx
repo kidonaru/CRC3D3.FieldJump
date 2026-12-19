@@ -10,8 +10,8 @@ public static class DifficultyCheck
     private const float Step = 1f / 60f;
     private static readonly string[] Names = { "Easy", "Normal", "Hard" };
     private static readonly int[] Kmh = { 144, 200, 244 };
-    // どの難易度の走りでも更新されない短さにして、記録とゴーストを書き換えない。
-    private static readonly int[] TestBestMs = { 11111, 22222, 33333 };
+    private const float RecoveryJump = 2f;
+    private static readonly int[] UnbeatableBestMs = { 11111, 22222, 33333 };
     private static KeyCode press;
     private static readonly HashSet<KeyCode> held = new HashSet<KeyCode>();
     public static string Result = "";
@@ -136,8 +136,7 @@ public static class DifficultyCheck
             top = Mathf.Max(top, RideKmh);
             var moved = p.transform.position - previous;
             moved.y = 0f;
-            // コースへの復帰で位置が飛んだフレームは数えない。
-            if (moved.magnitude < 2f)
+            if (moved.magnitude < RecoveryJump)
                 measured = Mathf.Max(measured, moved.magnitude / Step * 3.6f);
             previous = p.transform.position;
         }
@@ -211,8 +210,6 @@ public static class DifficultyCheck
         Result = "";
         try
         {
-            // 利用者の記録を登録済みにして、保存し直しても説明が消えないようにする。
-            AccessTools.Method(plugin, "PersonalBestTimeMs").Invoke(null, null);
             string recordsText = System.IO.File.ReadAllText(records.ConfigFilePath);
             for (int i = 0; i < Names.Length; i++)
             {
@@ -248,14 +245,14 @@ public static class DifficultyCheck
             Check(Selected == "Easy", "Easy で LeftArrow を押しても Easy のまま");
 
             for (int i = 0; i < Names.Length; i++)
-                bests[i].Value = TestBestMs[i];
+                bests[i].Value = UnbeatableBestMs[i];
             for (int i = 0; i < Names.Length; i++)
             {
                 if (i > 0)
                     yield return Press(KeyCode.RightArrow, true);
                 yield return null;
                 var shown = entry.Field("preview").Field("best").GetValue<ConfigEntry<int>>();
-                Check(Selected == Names[i] && shown != null && shown.Value == TestBestMs[i],
+                Check(Selected == Names[i] && shown != null && shown.Value == UnbeatableBestMs[i],
                     $"{Names[i]} のコース全体図に {Names[i]} の自己ベスト {(shown == null ? 0 : shown.Value)} ms");
             }
             yield return Press(KeyCode.LeftArrow, true);
@@ -303,7 +300,7 @@ public static class DifficultyCheck
             yield return null;
             Check(Mathf.Abs(RideTopKmh - 144f) < .01f && RideKmh <= 144.01f,
                 $"ゴール後はフィールドの最高速 {RideTopKmh:F1} km/h（現在 {RideKmh:F1} km/h）");
-            Check(bests[2].Value == TestBestMs[2], "記録に届かない完走では自己ベストを変えない");
+            Check(bests[2].Value == UnbeatableBestMs[2], "記録に届かない完走では自己ベストを変えない");
             Result += "完了";
         }
         finally
