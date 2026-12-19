@@ -42,7 +42,6 @@ public static class GhostCheck
         }
     }
 
-    // ゴールまでコースの中心線を一定速度で進め、毎フレームの終わりに経過時間と位置を記録する。
     private static System.Collections.IEnumerator Drive(PlayerMoveController p, Component jump, float speed,
         List<(float Time, Vector3 Position)> trace, System.Action<GameObject> watch)
     {
