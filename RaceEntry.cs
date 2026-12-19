@@ -32,7 +32,6 @@ namespace CRC3D3.FieldJump
             entry = point.AddComponent<RaceEntry>();
         }
 
-        // 表示用のリストだけに加え、セーブ側の解放フラグには触れない。
         [HarmonyPostfix, HarmonyPatch(nameof(FastTravelManager.GetVisibleFastTravelDataList), MethodType.Getter)]
         private static void AddDestination(List<FastTravelData> __result)
         {

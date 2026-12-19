@@ -90,7 +90,6 @@ namespace CRC3D3.FieldJump
             var vb = b.Velocity;
             var relative = va - vb;
             var normal = delta.normalized;
-            // 正面衝突で中心が入れ替わった場合は接触前の向きに押し戻す。
             var before = delta - relative / TickRate;
             if (Vector3.Dot(before, delta) <= 0f)
                 normal = before == Vector3.zero ? Vector3.right : before.normalized;

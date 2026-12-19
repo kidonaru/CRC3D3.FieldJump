@@ -544,7 +544,6 @@ namespace CRC3D3.FieldJump
             elapsed += dt;
             if (!InFlight)
             {
-                // 高架の下り勾配で前フレームの移動分だけ路面が下がる。
                 float below = .25f;
                 if (Race != null && lastGround.HasValue)
                     below += .3f * Vector3.Distance(lastGround.Value, transform.position);

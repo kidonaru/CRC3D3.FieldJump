@@ -14,7 +14,6 @@ namespace CRC3D3.FieldJump
         private int mappedGate;
         private readonly Vector2[] pins = new Vector2[3];
 
-        // ファストトラベルの地図では -X が右、+Z が下。
         private static Vector2 MapPoint(Vector3 point) =>
             new Vector2(MapWidth * .5f - point.x * .238f, MapHeight * .5f + (point.z - 32f) * .238f);
 
@@ -48,7 +47,6 @@ namespace CRC3D3.FieldJump
                 if (opponents[i].Finish > 0f)
                     continue;
                 var pin = MapPoint(opponents[i].Position);
-                // 密集時は後続の印をずらし、プレイヤーの矢印の下に隠さない。
                 if ((pin - here).sqrMagnitude < 144f)
                     pin = here + new Vector2((i - 1) * 11f, -12f);
                 float step = pin.x > MapWidth * .5f ? -9f : 9f;
@@ -135,17 +133,16 @@ namespace CRC3D3.FieldJump
             for (int pass = 0; pass < 2; pass++)
             for (int i = 1; i < route.Length; i++)
             {
-                if ((route[i - 1].Road == Surface.Viaduct) != (layer == 1))
+                if ((route[i - 1].RoadToNext == Surface.Viaduct) != (layer == 1))
                     continue;
                 var a = MapPoint(route[i - 1].Position);
                 var b = MapPoint(route[i].Position);
-                // 高架の縁取りが接続先の道路を塗りつぶさないようにする。
                 const float border = 4f;
                 if (layer == 1 && pass == 0)
                 {
-                    if (i == 1 || route[i - 2].Road != Surface.Viaduct)
+                    if (i == 1 || route[i - 2].RoadToNext != Surface.Viaduct)
                         a = Vector2.MoveTowards(a, b, border);
-                    if (route[i].Road != Surface.Viaduct)
+                    if (route[i].RoadToNext != Surface.Viaduct)
                         b = Vector2.MoveTowards(b, a, border);
                 }
                 bool active = i > last && i <= target;

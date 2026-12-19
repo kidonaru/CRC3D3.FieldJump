@@ -27,7 +27,6 @@ namespace CRC3D3.FieldJump
 
         internal RaceModels()
         {
-            // 配置先と床判定だけを共有し、通常の配置履歴やプリセットには登録しない。
             var type = Type.GetType("CRC3D3.ModItemExplorer.Plugin.SelfModelPlacer, CRC3D3.ModItemExplorer.Plugin");
             var parent = type?.GetMethod("GetOrCreateParent", BindingFlags.NonPublic | BindingFlags.Instance);
             addColliders = type?.GetMethod("AddColliders", BindingFlags.NonPublic | BindingFlags.Static);
@@ -104,7 +103,6 @@ namespace CRC3D3.FieldJump
                 };
             }
 
-            // 屋上の縁石と植栽の間に収まる幅で接続する。
             float Width(int span, float t)
             {
                 float blend = fromRoof && span == 0 ? t : toRoof && span == last - 1 ? 1f - t : 1f;
@@ -126,7 +124,6 @@ namespace CRC3D3.FieldJump
                 int count = Mathf.CeilToInt(length / 2f);
                 for (int j = 1; j <= count; j++)
                 {
-                    // 水平方向だけをエルミート補間し、踏切の勾配を頂点まで保つ。
                     float t = (float)j / count;
                     float u = 1f - t;
                     var center = path[i] - path[0] + span * (t * t * (3f - 2f * t))
@@ -341,7 +338,6 @@ namespace CRC3D3.FieldJump
                     center - right + half, center + right + half, center + right - half);
             }
 
-            // 角の前後を二次曲線で結び、旗の内側を通るラインにする。
             Vector3 start = points[0];
             for (int i = 1; i < points.Length; i++)
             {

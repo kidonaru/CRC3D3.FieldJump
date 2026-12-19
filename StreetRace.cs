@@ -34,14 +34,13 @@ namespace CRC3D3.FieldJump
         private readonly struct Point
         {
             internal readonly Vector3 Position;
-            internal readonly Surface Road;
+            internal readonly Surface RoadToNext;
             internal readonly bool Gate;
 
-            // 路面の指定はこの地点から次の地点まで。
-            internal Point(float x, float y, float z, Surface road = Surface.Existing, bool gate = false)
+            internal Point(float x, float y, float z, Surface roadToNext = Surface.Existing, bool gate = false)
             {
                 Position = new Vector3(x, y, z);
-                Road = road;
+                RoadToNext = roadToNext;
                 Gate = gate;
             }
         }
@@ -183,12 +182,12 @@ namespace CRC3D3.FieldJump
                 models.RacingLine(roofBypass, bypass: true);
                 for (int i = 1; i < route.Length; i++)
                 {
-                    var road = route[i].Road;
-                    if ((road == Surface.Viaduct || road == Surface.Asphalt) && road != route[i - 1].Road)
+                    var road = route[i].RoadToNext;
+                    if ((road == Surface.Viaduct || road == Surface.Asphalt) && road != route[i - 1].RoadToNext)
                     {
-                        int end = Array.FindIndex(route, i + 1, p => p.Road != road);
+                        int end = Array.FindIndex(route, i + 1, p => p.RoadToNext != road);
                         models.Road(new ArraySegment<Vector3>(path, i, end - i + 1), road == Surface.Viaduct,
-                            route[i - 1].Road == Surface.Roof, route[end].Road == Surface.Roof);
+                            route[i - 1].RoadToNext == Surface.Roof, route[end].RoadToNext == Surface.Roof);
                     }
                     if (route[i].Gate)
                         models.StreetGate(path[i], GateDirection(i), HalfWidth(i), i == route.Length - 1);
@@ -219,7 +218,7 @@ namespace CRC3D3.FieldJump
             Vector3.ProjectOnPlane(route[i + 1].Position - route[i].Position, Vector3.up));
 
         private static float HalfWidth(int i) =>
-            route[i].Road == Surface.Viaduct || route[i - 1].Road == Surface.Viaduct ? 8.4f : 5.3f;
+            route[i].RoadToNext == Surface.Viaduct || route[i - 1].RoadToNext == Surface.Viaduct ? 8.4f : 5.3f;
 
         private static Vector3 GateDirection(int i)
         {
@@ -312,7 +311,6 @@ namespace CRC3D3.FieldJump
 
             jump.Ride.FinishRace();
             models.HighlightStreetGate(passed);
-            // 先読みで画面内の後続車までゴールに飛ばさないようにする。
             standings = opponents.ConvertAll(o => o.CopyForPrediction());
             Simulate(ticks + TickRate * 600, standings);
             foreach (var opponent in standings)
@@ -351,7 +349,6 @@ namespace CRC3D3.FieldJump
             return Mathf.Abs(side) <= HalfWidth(gate) + 3.5f && Mathf.Abs(hit.y) <= 8f ? fraction : -1f;
         }
 
-        // 立体交差では別の区間へ飛ばないよう、通過済みゲートから次のゲートまでに限定する。
         private static float Progress(Vector3 position, int start, int end, out float nearest)
         {
             nearest = float.PositiveInfinity;
@@ -450,7 +447,6 @@ namespace CRC3D3.FieldJump
                 float gravity = race.player.gravity;
                 float lift = Mathf.Min(approach.LaunchSpeed(RampHeight / RampRun), Mathf.Sqrt(2f * gravity * Plugin.JumpHeight));
                 float flight = (lift + Mathf.Sqrt(lift * lift + 2f * gravity * RampHeight)) / gravity;
-                // 踏切から対岸の縁まで約37 m。斜めに着地する分も見込む。
                 return approach.Speed * flight >= 42f;
             }
 
@@ -460,7 +456,6 @@ namespace CRC3D3.FieldJump
                 var forward = GateDirection(next);
                 var right = Vector3.Cross(Vector3.up, forward);
                 destination = route[next].Position + right * lane;
-                // 平坦な区間では、走行ライン上の柱を手前から避ける。
                 var path = destination - Position;
                 if (Mathf.Abs(path.y) < .5f && race.Obstacle(Position, path, out _, out _))
                 {
@@ -474,7 +469,6 @@ namespace CRC3D3.FieldJump
                     }
                 }
                 corner = next < route.Length - 1 && Turn(next) > 30f;
-                // 着地直後に曲がる区間は、空中で進路を変えられないので踏み切る前に減速する。
                 crest = next + 2 < route.Length && route[next].Position.y - route[next - 1].Position.y > 1f &&
                     Turn(next + 1) > 15f;
                 rampExit = 0f;

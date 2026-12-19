@@ -68,7 +68,6 @@ namespace CRC3D3.FieldJump
 
                 Rebounding &= Speed < 0f && input.y >= 0f;
                 float gripRate = Mathf.Lerp(240f, 100f, Mathf.InverseLerp(CruiseSpeed, MinGripSpeed, Speed));
-                // 切り込みで横滑りが増す間だけグリップを緩め、切り戻しには効かせない。
                 if (racing && Plugin.ReduceGripOnTurnIn && !sliding && Speed > MinGripSpeed &&
                     Mathf.Abs(turn) > gripRate * dt && turn * initialSlip >= 0f)
                 {

@@ -30,7 +30,6 @@ namespace CRC3D3.FieldJump
         internal RaceRival(Maid rider)
         {
             this.rider = rider;
-            // セーブ対象の配置を保ったまま、描画と距離判定の基準になるモデルだけを動かす。
             pose = new RidePose(rider.body0.m_trBones, highHeels: rider.body0.IsHiheel);
             originalPosition = pose.Root.localPosition;
             originalRotation = pose.Root.localRotation;
