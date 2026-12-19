@@ -11,6 +11,8 @@ namespace CRC3D3.FieldJump
         internal const float ReverseSpeed = 3f;
         internal const float FieldTopSpeed = 40f;
         internal const float RaceTurnLimit = 100f / 3.6f;
+        internal const float MinGripRate = 100f;
+        internal const float MinLaunchSpeed = 3f;
         private const float CruiseSpeed = 10f;
         private const float MinGripSpeed = 30f;
         private const float TopSpeedTurnRate = 30f;
@@ -67,7 +69,7 @@ namespace CRC3D3.FieldJump
                     Accelerate(input, dt, top, dash);
 
                 Rebounding &= Speed < 0f && input.y >= 0f;
-                float gripRate = Mathf.Lerp(240f, 100f, Mathf.InverseLerp(CruiseSpeed, MinGripSpeed, Speed));
+                float gripRate = Mathf.Lerp(240f, MinGripRate, Mathf.InverseLerp(CruiseSpeed, MinGripSpeed, Speed));
                 if (racing && Plugin.ReduceGripOnTurnIn && !sliding && Speed > MinGripSpeed &&
                     Mathf.Abs(turn) > gripRate * dt && turn * initialSlip >= 0f)
                 {
@@ -85,7 +87,7 @@ namespace CRC3D3.FieldJump
         internal float LaunchSpeed(float slope)
         {
             float vertical = Speed * slope / Mathf.Sqrt(1f + slope * slope);
-            return Speed >= 8f && vertical >= 3f ? vertical : 0f;
+            return Speed >= 8f && vertical >= MinLaunchSpeed ? vertical : 0f;
         }
     }
 }
