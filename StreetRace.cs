@@ -565,7 +565,7 @@ namespace CRC3D3.FieldJump
                 yaw = Mathf.Repeat(yaw + Motion.Step(yaw, angle, input, dt, true, !airborne), 360f);
                 from = Position;
                 Move(Motion.Velocity * dt);
-                ProgressIndex = Progress(Position, Mathf.Max(0, next - 2), next, out _);
+                ProgressIndex = Progress(Position, Mathf.Min((int)ProgressIndex, next - 1), next, out _);
                 UpdateHeight(race.player.gravity, dt);
             }
 
