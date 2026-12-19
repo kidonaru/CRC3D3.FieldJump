@@ -18,6 +18,7 @@ namespace CRC3D3.FieldJump
         private FastTravelData destination;
         private bool promptVisible;
         private StreetRace.CoursePreview preview;
+        private readonly RaceKeyGuide keyGuide = new RaceKeyGuide();
 
         [HarmonyPostfix, HarmonyPatch(nameof(FastTravelManager.Initialization))]
         private static void PlaceEntry()
@@ -73,7 +74,10 @@ namespace CRC3D3.FieldJump
             bool start = ready && player.IsStartEvent;
             SetPrompt(ready && !start);
             if (promptVisible)
+            {
                 Plugin.SelectDifficulty();
+                keyGuide.Show();
+            }
             if (start)
             {
                 marker.SetActive(false);
@@ -89,7 +93,10 @@ namespace CRC3D3.FieldJump
             if (show)
                 EventStartImage.AddCanStartEvent(marker.transform, Vector3.up * 2f, Title);
             else
+            {
                 EventStartImage.RemoveCanStartEvent(marker.transform);
+                keyGuide.Hide();
+            }
         }
 
         private void OnDisable() => SetPrompt(false);
@@ -104,6 +111,7 @@ namespace CRC3D3.FieldJump
 
         private void OnDestroy()
         {
+            keyGuide.Destroy();
             if (preview != null)
                 Destroy(preview.Map);
             if (destination?.MapIcon != null)

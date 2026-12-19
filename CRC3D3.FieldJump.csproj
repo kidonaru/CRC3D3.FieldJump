@@ -11,7 +11,7 @@
     <EmbeddedResource Include="Scooter.mesh.gz" LogicalName="Scooter.mesh.gz" />
     <EmbeddedResource Include="Sounds\*.pcm" LogicalName="%(Filename)%(Extension)" />
     <Reference Include="$(ManagedDir)\UnityEngine.AudioModule.dll" Private="false" />
-    <Reference Include="$(ManagedDir)\UnityEngine.UI.dll;$(ManagedDir)\Unity.ResourceManager.dll;$(ManagedDir)\WfSystem.FileSystem.dll" Private="false" />
+    <Reference Include="$(ManagedDir)\UnityEngine.UI.dll;$(ManagedDir)\Unity.ResourceManager.dll;$(ManagedDir)\WfSystem.FileSystem.dll;$(ManagedDir)\Unity.TextMeshPro.dll;$(ManagedDir)\I2.Localization.dll" Private="false" />
     <Reference Include="$(ManagedDir)\UnityEngine.IMGUIModule.dll;$(ManagedDir)\UnityEngine.TextRenderingModule.dll" Private="false" />
     <Compile Remove="tools/capture/**/*.cs" />
     <Reference Include="$(GameDir)\BepInEx\core\BepInEx.dll;$(GameDir)\BepInEx\core\0Harmony.dll" Private="false" />

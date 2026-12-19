@@ -32,6 +32,8 @@ namespace CRC3D3.FieldJump
         internal static bool AvoidWalls => avoidWalls.Value;
         internal static bool ReduceSkirtSway => reduceSkirtSway.Value;
         internal static float JumpHeight => height.Value;
+        internal static KeyCode PreviousDifficultyKey => previousDifficultyKey.Value;
+        internal static KeyCode NextDifficultyKey => nextDifficultyKey.Value;
         internal static RaceDifficulty Difficulty => raceDifficulty.Value;
         internal static float RaceTopSpeed => Difficulty.Level().Kmh / 3.6f;
         internal static bool ReduceGripOnTurnIn => reduceGripOnTurnIn.Value;

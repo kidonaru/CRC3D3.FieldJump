@@ -231,7 +231,7 @@ namespace CRC3D3.FieldJump
                 float row = height + 52;
                 var selected = Plugin.Difficulty;
                 var levels = RaceDifficulties.Levels;
-                Caption(Area(18, row + 6, 150, 24), "←/→ 難易度", 16, Ice, TextAnchor.MiddleLeft);
+                Caption(Area(18, row + 6, 150, 24), "難易度", 16, Ice, TextAnchor.MiddleLeft);
                 Caption(Area(width - 178, row + 6, 160, 24), $"最高速 {selected.Level().Kmh} km/h", 16, Blue,
                     TextAnchor.MiddleRight);
                 const float segment = 86f;

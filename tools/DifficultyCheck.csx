@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using CrcMove.Controller;
 using HarmonyLib;
@@ -21,6 +22,7 @@ public static class DifficultyCheck
     private static Traverse race;
     private static Vector3[] path;
     private static float[] along;
+    private static RectTransform follow;
 
     public static void Down(KeyCode __0, ref bool __result)
     {
@@ -49,6 +51,15 @@ public static class DifficultyCheck
     private static float RideKmh => Ride.Property<float>("SignedSpeed").Value * 3.6f;
     private static string Phase => race.Field("phase").GetValue().ToString();
     private static float Elapsed => race.Field<float>("elapsed").Value;
+    private static RectTransform Guide => follow.parent.Find("FieldJump.RaceKeyGuide") as RectTransform;
+    private static bool GuideShown => Guide != null && Guide.gameObject.activeInHierarchy;
+
+    private static Rect ScreenRect(RectTransform t)
+    {
+        var corners = new Vector3[4];
+        t.GetWorldCorners(corners);
+        return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+    }
 
     private static Vector3 At(float distance, out Vector3 forward)
     {
@@ -82,6 +93,31 @@ public static class DifficultyCheck
         yield return null;
     }
 
+    private static System.Collections.IEnumerator CheckGuide(bool followShown)
+    {
+        var romance = GameMain.GameManager.gameUI.showRomancePoints;
+        romance.IconShow(true);
+        yield return null;
+        var guide = Guide;
+        Check(GuideShown, "コース全体図の表示中は右下に難易度のキーガイドが出る");
+        if (guide == null)
+            yield break;
+        string shown = string.Join(" ", guide.GetComponentsInChildren<TMPro.TMP_Text>()
+            .OrderBy(t => t.transform.position.x).Select(t => t.text));
+        Check(shown == "← → 難易度変更", $"キーガイドの表示は {shown}");
+        var g = ScreenRect(guide);
+        var f = ScreenRect(follow);
+        float gap = f.xMin - g.xMax;
+        Check(gap > 0f && gap < 20f && Mathf.Abs(g.center.y - f.center.y) < .5f,
+            $"追従終了の左に {gap:F1} px 空けて並ぶ（縦の中心の差 {g.center.y - f.center.y:F1} px）");
+        romance.IconShow(false);
+        yield return null;
+        g = ScreenRect(guide);
+        Check(GuideShown && Mathf.Abs(g.xMax - f.xMax) < .5f && Mathf.Abs(g.center.y - f.center.y) < .5f,
+            $"追従終了が消えると右端を追従終了の位置に揃える（右端の差 {g.xMax - f.xMax:F1} px）");
+        romance.IconShow(followShown);
+    }
+
     private static System.Collections.IEnumerator StartRace(PlayerMoveController p, int level)
     {
         race = null;
@@ -94,6 +130,7 @@ public static class DifficultyCheck
             yield break;
         race = Traverse.Create(current);
         yield return null;
+        Check(!GuideShown, $"{Names[level]} でレースが始まるとキーガイドが消える");
         Check(Mathf.Abs(RaceTopKmh - Kmh[level]) < .01f && Mathf.Abs(RideTopKmh - Kmh[level]) < .01f,
             $"{Names[level]} のレースの最高速 {RaceTopKmh:F1} km/h、キックボード {RideTopKmh:F1} km/h");
         var key = level == 0 ? KeyCode.RightArrow : KeyCode.LeftArrow;
@@ -197,6 +234,9 @@ public static class DifficultyCheck
         var origin = p.transform.position;
         var rotation = p.transform.rotation;
         var angle = p.Camera.aroundAngle;
+        follow = (RectTransform)Traverse.Create(GameMain.GameManager.gameUI.showRomancePoints)
+            .Field<GameObject>("m_rIcon").Value.transform;
+        bool followShown = follow.gameObject.activeSelf;
         var companion = follower == null ? Vector3.zero : follower.transform.position;
         var facing = follower == null ? Quaternion.identity : follower.transform.rotation;
         var originalDifficulty = difficulty.BoxedValue;
@@ -232,6 +272,11 @@ public static class DifficultyCheck
 
             yield return StandAtStart(p, start, entry);
             Check(entry.Field<bool>("promptVisible").Value, "スタート地点でコース全体図が出る");
+            yield return CheckGuide(followShown);
+            p.SetPos(start + Vector3.back * 5f);
+            for (int i = 0; i < 60 && GuideShown; i++) yield return null;
+            Check(!entry.Field<bool>("promptVisible").Value && !GuideShown, "スタート地点から離れるとキーガイドが消える");
+            yield return StandAtStart(p, start, entry);
             var steps = new[] { (KeyCode.RightArrow, "Hard"), (KeyCode.RightArrow, "Hard"), (KeyCode.LeftArrow, "Normal"), (KeyCode.LeftArrow, "Easy") };
             foreach (var step in steps)
             {
@@ -309,6 +354,7 @@ public static class DifficultyCheck
             press = KeyCode.None;
             held.Clear();
             UnityEngine.Time.captureDeltaTime = dt;
+            GameMain.GameManager.gameUI.showRomancePoints.IconShow(followShown);
             StopRace();
             if (jump != null && Ride.GetValue() != null)
                 AccessTools.Method(jump.GetType(), "Dismount").Invoke(jump, null);
