@@ -162,7 +162,7 @@ namespace CRC3D3.FieldJump
             scooter = new Scooter(root.transform);
             var parts = scooter.Root.GetComponentsInChildren<MeshRenderer>();
             paint = new Material(parts[0].sharedMaterial);
-            RaceModels.Translucent(paint, depthWrite: true);
+            RaceModels.Translucent(paint);
             foreach (var part in parts)
             {
                 part.sharedMaterial = paint;
@@ -170,7 +170,7 @@ namespace CRC3D3.FieldJump
             }
 
             body = new Material(paint.shader);
-            RaceModels.Translucent(body, depthWrite: true);
+            RaceModels.Translucent(body);
             foreach (var skin in source.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 if (!skin.enabled || skin.sharedMesh == null || !bones.TryGetValue(skin.transform, out var target) ||
