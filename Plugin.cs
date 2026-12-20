@@ -99,11 +99,13 @@ namespace CRC3D3.FieldJump
             if (Event.current.type != EventType.Repaint)
                 return;
             var player = PlayerMoveController.Instance;
-            if (player == null || !player.isActiveAndEnabled || !player.IsFieldCameraMode ||
-                !player.inputEnabled || !player.TryGetComponent<Jump>(out var jump) || jump.Ride == null)
-                return;
-            speedometer ??= new Speedometer();
-            speedometer.Draw(jump.Ride);
+            if (player != null && player.isActiveAndEnabled && player.IsFieldCameraMode &&
+                player.inputEnabled && player.TryGetComponent<Jump>(out var jump) && jump.Ride != null)
+            {
+                speedometer ??= new Speedometer();
+                speedometer.Draw(jump.Ride);
+            }
+            RaceEntry.DrawPreview();
         }
 
         private void OnDestroy() => speedometer?.Dispose();

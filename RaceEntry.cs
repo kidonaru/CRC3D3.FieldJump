@@ -101,12 +101,12 @@ namespace CRC3D3.FieldJump
 
         private void OnDisable() => SetPrompt(false);
 
-        private void OnGUI()
+        internal static void DrawPreview()
         {
-            if (!promptVisible || Event.current.type != EventType.Repaint)
+            if (entry == null || !entry.promptVisible)
                 return;
-            preview ??= new StreetRace.CoursePreview();
-            preview.Draw();
+            entry.preview ??= new StreetRace.CoursePreview();
+            entry.preview.Draw();
         }
 
         private void OnDestroy()
