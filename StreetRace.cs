@@ -162,6 +162,7 @@ namespace CRC3D3.FieldJump
         private GhostRun run, ghost;
         private GhostRider ghostRider;
         internal bool Waiting => phase == Phase.Countdown;
+        private int Countdown => Mathf.CeilToInt(3f - elapsed);
         internal static Vector3 StartPoint => route[0].Position;
 
         internal void Begin(PlayerMoveController player, Jump jump)
@@ -215,6 +216,7 @@ namespace CRC3D3.FieldJump
                     HideNpcs();
                 if (ghost != null)
                     ghostRider = new GhostRider(player);
+                jump.Ride.Sound.Countdown();
             }
             catch (Exception ex)
             {
@@ -305,11 +307,17 @@ namespace CRC3D3.FieldJump
                 ghostRider?.Show(ghost.Frames[0], transform.position);
                 if (elapsed == 0f)
                     jump.Ride.Passenger?.maid.body0.PhysicsReset();
+                int count = Countdown;
                 elapsed += dt;
-                if (elapsed < 3f)
+                if (Countdown > 0)
+                {
+                    if (Countdown != count)
+                        jump.Ride.Sound.Countdown();
                     return;
+                }
                 phase = Phase.Racing;
                 elapsed = 0f;
+                jump.Ride.Sound.RaceStart();
                 return;
             }
 
@@ -355,10 +363,12 @@ namespace CRC3D3.FieldJump
             run.SplitsMs[passed - 1] = Mathf.RoundToInt(split * 1000f);
             if (last < route.Length - 1)
             {
+                jump.Ride.Sound.Checkpoint();
                 NextGate();
                 return;
             }
 
+            jump.Ride.Sound.Goal();
             jump.Ride.FinishRace();
             models.HighlightStreetGate(passed);
             standings = opponents.ConvertAll(o => o.CopyForPrediction());

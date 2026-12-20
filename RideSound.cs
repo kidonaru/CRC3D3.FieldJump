@@ -15,9 +15,13 @@ namespace CRC3D3.FieldJump
         private static readonly AudioClip jumpClip = Load("Jump");
         private static readonly AudioClip airJumpClip = Load("AirJump");
         private static readonly AudioClip landingClip = Load("Landing");
+        private static readonly AudioClip countdownClip = Load("Countdown");
+        private static readonly AudioClip startClip = Load("RaceStart");
+        private static readonly AudioClip checkpointClip = Load("Checkpoint");
+        private static readonly AudioClip goalClip = Load("Goal");
 
         private readonly AudioSource motor, tire, jump, airJump, landing;
-        private readonly AudioSource scrape, skid, skidStart, grip;
+        private readonly AudioSource scrape, skid, skidStart, grip, race;
         private bool drifting;
 
         internal RideSound(GameObject scooter)
@@ -46,6 +50,8 @@ namespace CRC3D3.FieldJump
             airJump = Source(airJumpClip, false);
             airJump.volume = 1f;
             landing = Source(landingClip, false);
+            race = Source(countdownClip, false);
+            race.volume = .55f;
         }
 
         private static AudioClip Load(string name)
@@ -64,6 +70,17 @@ namespace CRC3D3.FieldJump
         internal void Jump() => jump.Play();
 
         internal void AirJump() => airJump.Play();
+
+        internal void Countdown() => PlayRace(countdownClip);
+        internal void RaceStart() => PlayRace(startClip);
+        internal void Checkpoint() => PlayRace(checkpointClip);
+        internal void Goal() => PlayRace(goalClip);
+
+        private void PlayRace(AudioClip clip)
+        {
+            race.clip = clip;
+            race.Play();
+        }
 
         internal void Land(float impact)
         {

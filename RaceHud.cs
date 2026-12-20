@@ -69,7 +69,7 @@ namespace CRC3D3.FieldJump
             }
             else if (Waiting)
             {
-                int count = Mathf.Clamp(Mathf.CeilToInt(3f - elapsed), 1, 3);
+                int count = Countdown;
                 Panel(-68, 88, 136, 88, Navy);
                 Text(-60, 86, 120, 88, count.ToString(), 56, Color.white);
                 for (int i = 0; i < 3; i++)
