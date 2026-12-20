@@ -26,8 +26,18 @@ namespace CRC3D3.FieldJump
                     maid.MoveController == null && maid.body0 != null && maid.body0.m_trBones != null &&
                     !(maid.offsetTransform.TryGetComponent<CRC.SmoothPathMover>(out var mover) && mover.IsMoving) &&
                     !player.ChaserList.Any(chaser => chaser != null && chaser.maid == maid))
-                .Distinct().OrderBy(_ => UnityEngine.Random.value).Take(3).ToArray();
+                .Distinct().OrderBy(_ => UnityEngine.Random.value).Take(3)
+                .OrderBy(StrengthOrder).ToArray();
         }
+
+        private static int StrengthOrder(Maid maid) => maid.status.castId switch
+        {
+            30 => 1,
+            50 => 2,
+            20 => 3,
+            40 => 4,
+            _ => 5
+        };
 
         internal RaceRival(Maid rider)
         {
