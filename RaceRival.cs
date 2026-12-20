@@ -17,7 +17,7 @@ namespace CRC3D3.FieldJump
         private readonly Scooter scooter;
         private readonly List<MagicaCloth2.MagicaCloth> distanceCulled = new List<MagicaCloth2.MagicaCloth>();
         private bool resumeAnimation;
-        private Ride.RideWind skirtWind;
+        private Ride.RideWind wind;
 
         internal static Maid[] Candidates(PlayerMoveController player)
         {
@@ -60,13 +60,13 @@ namespace CRC3D3.FieldJump
             var body = rider.body0;
             // 髪と衣装の床判定は通常、フィールドの配置座標より 10 cm 下にある。
             body.BoneHitHeightY = position.y - .1f;
-            if (skirtWind == null)
+            if (wind == null)
             {
                 body.IsAutoSetFloorHeight = false;
                 resumeAnimation = rider.animationController.IsPlaying && !rider.animationController.IsPaused;
                 if (resumeAnimation)
                     rider.animationController.Pause();
-                skirtWind = new Ride.RideWind(body, root);
+                wind = new Ride.RideWind(body, root);
                 body.PhysicsReset();
                 delta = Vector3.zero;
             }
@@ -76,13 +76,13 @@ namespace CRC3D3.FieldJump
             scooter.Animate(Vector3.Dot(delta, root.forward), motion.Steer);
             scooter.Align(null, -motion.Steer * speed * 12f);
             pose.Apply(scooter.Root, speed, motion.Steer, tuck);
-            skirtWind.UpdateSkirts();
+            wind.UpdateSkirts();
         }
 
         public void Dispose()
         {
             scooter.Destroy();
-            skirtWind?.Restore();
+            wind?.Restore();
             foreach (var cloth in distanceCulled.Where(cloth => cloth != null))
             {
                 cloth.SerializeData.cullingSettings.distanceCullingLength.use = true;

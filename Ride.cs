@@ -53,7 +53,7 @@ namespace CRC3D3.FieldJump
             motion.TravelYaw = player.transform.eulerAngles.y;
             scooter = new Scooter(player.transform);
             Sound = new RideSound(scooter.Root.gameObject);
-            wind = new RideWind(player.maid);
+            wind = new RideWind(player.maid.body0, player.maid.transform);
         }
 
         private bool CanBoard(ChaserMoveController chaser) =>
@@ -75,7 +75,7 @@ namespace CRC3D3.FieldJump
                 // 同乗中は追従処理が止まるため、ダッシュ用の制御をここで解除する。
                 AccessTools.Method(typeof(BaseMoveController), "ReleaseRunSkirtPhysics")?.Invoke(chaser, null);
                 Passenger = chaser;
-                passengerWind = new RideWind(chaser.maid);
+                passengerWind = new RideWind(chaser.maid.body0, chaser.maid.transform);
                 scooter.SetTandem(true);
                 return;
             }
@@ -286,15 +286,11 @@ namespace CRC3D3.FieldJump
                 float original, float wind, float? inertia)> originals =
                 new Dictionary<MagicaCloth2.MagicaCloth, (IAnchorInertiaSwitchable, float, float, float?)>();
 
-            internal RideWind(Maid maid) : this(maid.body0, maid.transform)
-            {
-                ApplyHair(maid.body0);
-            }
-
             internal RideWind(TBody body, Transform anchor)
             {
                 this.anchor = anchor;
                 skirts = body.GetComponentsInChildren<DynamicSkirtBone>(true);
+                ApplyHair(body);
             }
 
             internal void UpdateSkirts()
