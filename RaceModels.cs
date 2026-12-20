@@ -109,7 +109,7 @@ namespace CRC3D3.FieldJump
             float Width(int span, float t)
             {
                 if (fromRoof && span == 0)
-                    return Mathf.SmoothStep(8f, 10f, t);
+                    return Mathf.SmoothStep(toRoof ? 5.4f : 8f, 10f, t);
                 return toRoof && span == last - 1 ? Mathf.SmoothStep(5.4f, 10f, 1f - t) : 10f;
             }
 
@@ -244,10 +244,12 @@ namespace CRC3D3.FieldJump
             ChevronBoard(point + outside * offset + Vector3.up, outside, sign, 6f, geometry);
         }
 
-        internal void LeftChevrons(Vector3 start, Vector3 end, FieldGeometry geometry)
+        internal void EdgeChevrons(Vector3 start, Vector3 end, FieldGeometry geometry, bool left)
         {
             var edge = end - start;
-            ChevronBoard((start + end) * .5f, Vector3.Cross(Vector3.up, edge), -1f, edge.magnitude * .5f, geometry);
+            float sign = left ? -1f : 1f;
+            var outside = Vector3.Cross(edge, Vector3.up) * sign;
+            ChevronBoard((start + end) * .5f, outside, sign, edge.magnitude * .5f, geometry);
         }
 
         private void ChevronBoard(Vector3 center, Vector3 outside, float sign, float halfWidth, FieldGeometry geometry)
@@ -322,15 +324,12 @@ namespace CRC3D3.FieldJump
             }
         }
 
-        internal void RacingLine(Vector3[] points, bool bypass = false)
+        internal void RacingLine(Vector3[] points)
         {
             var line = new Model();
-            if (!bypass)
-            {
-                Project(0, new Color(.01f, .85f, 1f));
-                Project(1, new Color(1f, .77f, .01f));
-                Project(2, new Color(1f, .19f, .02f));
-            }
+            Project(0, new Color(.01f, .85f, 1f));
+            Project(1, new Color(1f, .77f, .01f));
+            Project(2, new Color(1f, .19f, .02f));
             const float warningDistance = 48f;
             const float curveAngle = 15f;
             var arrows = new List<(Vector3 Position, Vector3 Forward, int Color)>();
@@ -389,15 +388,14 @@ namespace CRC3D3.FieldJump
                     arrows.Add((Vector3.Lerp(a, b, t), (b - a).normalized, t < .5f ? 1 : 0));
                 }
             }
-            float scale = bypass ? .65f : 1f;
             for (int i = 0; i < arrows.Count; i++)
             {
                 var (position, forward, color) = arrows[i];
-                if (bypass || (color == 0 && BendsAhead(i)))
+                if (color == 0 && BendsAhead(i))
                     color = 1;
-                var right = Vector3.Cross(Vector3.up, forward).normalized * (1.1f * scale);
+                var right = Vector3.Cross(Vector3.up, forward).normalized * 1.1f;
                 var center = position + Vector3.up * .14f;
-                var half = forward * (1.52f * scale) + Vector3.up * .08f;
+                var half = forward * 1.52f + Vector3.up * .08f;
                 line.Quad(beams[color, i % PulseSteps], center - right - half,
                     center - right + half, center + right + half, center + right - half);
             }

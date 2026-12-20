@@ -16,16 +16,9 @@ namespace CRC3D3.FieldJump
         private const float RampHeight = 2.1f;
         private const float RampSpeed = 50f;
         private const float LaunchGrade = .001f;
-        private static readonly Vector3 roofLip = new Vector3(-148, 20, 69.3f);
-        private static readonly Vector3[] roofBypass =
-        {
-            new Vector3(-177, 20, 69), new Vector3(-164, 20, 66), new Vector3(-132, 20, 53),
-            new Vector3(-111, 20, 53), new Vector3(-97, 20, 65), new Vector3(-87, 20, 70)
-        };
 
         private static readonly (Vector3 Lip, Vector3 Forward)[] ramps =
         {
-            (roofLip, Vector3.right),
             (new Vector3(-230, -.04f, 289), new Vector3(-5, 0, -6).normalized),
             (new Vector3(171, 0, 110), Vector3.right),
             (new Vector3(46, 22, -130), Vector3.left)
@@ -54,17 +47,20 @@ namespace CRC3D3.FieldJump
             new Point(-275, 3.2f, 0, Surface.Viaduct),
             new Point(-270, 7.3f, 19, Surface.Viaduct),
             new Point(-258, 11.5f, 35, Surface.Viaduct, gate: true),
-            new Point(-239, 16.3f, 47, Surface.Viaduct),
-            new Point(-216, 21.6f, 56, Surface.Viaduct),
-            new Point(-196, 22, 64, Surface.Viaduct),
-            new Point(-177, 20, 69, Surface.Roof),
-            new Point(-87, 20, 70, Surface.Viaduct),
-            new Point(-65, 25, 75, Surface.Viaduct),
-            new Point(-34, 30, 81, Surface.Viaduct),
-            new Point(0, 32, 88, Surface.Viaduct, gate: true),
-            new Point(34, 31, 76, Surface.Viaduct),
-            new Point(59, 29, 59, Surface.Viaduct),
-            new Point(76, 26, 55, Surface.Viaduct),
+            new Point(-239, 16.3f, 50, Surface.Viaduct),
+            new Point(-216, 21.6f, 62, Surface.Viaduct),
+            new Point(-196, 22, 66, Surface.Viaduct),
+            new Point(-177, 20, 66, Surface.Roof),
+            new Point(-162, 20, 65, Surface.Roof),
+            new Point(-130, 20, 55, Surface.Roof),
+            new Point(-109, 20, 54, Surface.Roof),
+            new Point(-70, 20, 52, Surface.Viaduct),
+            new Point(-50, 25, 55, Surface.Viaduct),
+            new Point(-26, 26.5f, 59, Surface.Viaduct),
+            new Point(0, 27, 60, Surface.Viaduct, gate: true),
+            new Point(26, 26.5f, 59, Surface.Viaduct),
+            new Point(50, 25, 55, Surface.Viaduct),
+            new Point(70, 20, 52, Surface.Roof),
             new Point(100, 20, 55, Surface.Roof),
             new Point(131, 20, 53, Surface.Roof),
             new Point(164, 20, 68, Surface.Roof),
@@ -188,7 +184,6 @@ namespace CRC3D3.FieldJump
                 models = new RaceModels();
                 var path = Array.ConvertAll(route, p => p.Position);
                 models.RacingLine(path);
-                models.RacingLine(roofBypass, bypass: true);
                 for (int i = 1; i < route.Length; i++)
                 {
                     var road = route[i].RoadToNext;
@@ -203,8 +198,10 @@ namespace CRC3D3.FieldJump
                     if (i + 1 < route.Length && Turn(i) > 15f)
                         models.Chevrons(path[i - 1], path[i], path[i + 1], HalfWidth(i) + 3f, jump.Geometry);
                 }
-                models.LeftChevrons(new Vector3(138.3f, 21, 45.9f), new Vector3(165.5f, 21, 60.7f), jump.Geometry);
-                models.LeftChevrons(new Vector3(223, 23, 54), new Vector3(233, 23, 61.5f), jump.Geometry);
+                models.EdgeChevrons(new Vector3(-165, 21, 60.5f), new Vector3(-138, 21, 46), jump.Geometry, left: true);
+                models.EdgeChevrons(new Vector3(-149, 21, 74.6f), new Vector3(-121, 21, 59.3f), jump.Geometry, left: false);
+                models.EdgeChevrons(new Vector3(138.3f, 21, 45.9f), new Vector3(165.5f, 21, 60.7f), jump.Geometry, left: true);
+                models.EdgeChevrons(new Vector3(223, 23, 54), new Vector3(233, 23, 61.5f), jump.Geometry, left: true);
                 models.HideLightsOnRoad();
                 foreach (var ramp in ramps)
                     models.JumpRamp(ramp.Lip, ramp.Forward, RampRun, RampHeight);
@@ -235,18 +232,17 @@ namespace CRC3D3.FieldJump
 
         private static float Grade(int i) => (route[i + 1].Position.y - route[i].Position.y) / Run(i);
 
-        private static int RampBefore(int i, out float exit)
+        private static float RampExit(int i)
         {
-            exit = 0f;
-            for (int r = 0; r < ramps.Length; r++)
+            foreach (var ramp in ramps)
             {
-                var delta = route[i].Position - ramps[r].Lip;
-                exit = Vector3.Dot(delta, ramps[r].Forward);
+                var delta = route[i].Position - ramp.Lip;
+                float exit = Vector3.Dot(delta, ramp.Forward);
                 if (exit > 0 && exit < (route[i].Position - route[i - 1].Position).magnitude &&
-                    (delta - exit * ramps[r].Forward).sqrMagnitude < 1f)
-                    return r;
+                    (delta - exit * ramp.Forward).sqrMagnitude < 1f)
+                    return exit;
             }
-            return -1;
+            return 0f;
         }
 
         private static float HalfWidth(int i) =>
@@ -492,7 +488,7 @@ namespace CRC3D3.FieldJump
             internal float ProgressIndex { get; private set; }
             private readonly float lane, turnIn, pace;
             private readonly StreetRace race;
-            private int next = 1, lastGate, bypass;
+            private int next = 1, lastGate;
             private Vector3 destination;
             private bool airborne;
             private float rampExit, safeSpeed;
@@ -516,20 +512,8 @@ namespace CRC3D3.FieldJump
 
             internal Opponent CopyForPrediction() => (Opponent)MemberwiseClone();
 
-            private bool CanJumpRoof(float run)
-            {
-                var approach = Motion;
-                approach.Speed = Mathf.Min(Plugin.RaceTopSpeed * pace, Mathf.Sqrt(Motion.Speed * Motion.Speed +
-                    2f * RideMotion.Acceleration * Mathf.Max(0f, run)));
-                float gravity = race.player.gravity;
-                float lift = Mathf.Min(approach.LaunchSpeed(RampHeight / RampRun), Mathf.Sqrt(2f * gravity * Plugin.JumpHeight));
-                float flight = (lift + Mathf.Sqrt(lift * lift + 2f * gravity * RampHeight)) / gravity;
-                return approach.Speed * flight >= 42f;
-            }
-
             private void Aim()
             {
-                bypass = 0;
                 var forward = GateDirection(next);
                 var right = Vector3.Cross(Vector3.up, forward);
                 destination = route[next].Position + right * lane;
@@ -545,20 +529,15 @@ namespace CRC3D3.FieldJump
                         break;
                     }
                 }
-                rampExit = 0f;
-                int ramp = RampBefore(next, out float exit);
-                if (ramp >= 0 && ramps[ramp].Lip != roofLip)
-                    rampExit = exit;
-                else if (ramp >= 0 && !CanJumpRoof(roofLip.x - Position.x))
-                    destination = roofBypass[++bypass];
+                rampExit = RampExit(next);
 
                 safeSpeed = float.PositiveInfinity;
                 float room = 0f, reach = Plugin.RaceTopSpeed * Plugin.RaceTopSpeed / (2f * RideMotion.Brake);
                 for (int i = next; i < route.Length - 1 && room < reach; room += Run(i), i++)
                 {
                     safeSpeed = Mathf.Min(safeSpeed, Reachable(SpeedLimit(i), room));
-                    ramp = RampBefore(i + 1, out exit);
-                    if (ramp >= 0 && ramps[ramp].Lip != roofLip)
+                    float exit = RampExit(i + 1);
+                    if (exit > 0f)
                         safeSpeed = Mathf.Min(safeSpeed, Reachable(RampSpeed, room + Run(i) - exit - RampRun));
                 }
             }
@@ -586,13 +565,8 @@ namespace CRC3D3.FieldJump
                 float lead = Mathf.Max(3f, Motion.Speed * lookAhead);
                 if (next < route.Length - 1 && delta.magnitude < lead)
                 {
-                    if (bypass > 0 && bypass < roofBypass.Length - 1)
-                        destination = roofBypass[++bypass];
-                    else
-                    {
-                        next++;
-                        Aim();
-                    }
+                    next++;
+                    Aim();
                     delta = destination - Position;
                     delta.y = 0f;
                 }
