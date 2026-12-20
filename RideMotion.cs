@@ -70,12 +70,6 @@ namespace CRC3D3.FieldJump
 
                 Rebounding &= Speed < 0f && input.y >= 0f;
                 float gripRate = Mathf.Lerp(240f, MinGripRate, Mathf.InverseLerp(CruiseSpeed, MinGripSpeed, Speed));
-                if (racing && Plugin.ReduceGripOnTurnIn && !sliding && Speed > MinGripSpeed &&
-                    Mathf.Abs(turn) > gripRate * dt && turn * initialSlip >= 0f)
-                {
-                    float fullAssistSpeed = Mathf.Min(top, 180f / 3.6f);
-                    gripRate *= Mathf.Lerp(1f, .85f, Mathf.InverseLerp(fullAssistSpeed * .8f, fullAssistSpeed, Speed));
-                }
                 TravelYaw = Mathf.Abs(Speed) < 1f ? yaw : Mathf.MoveTowardsAngle(TravelYaw, yaw, gripRate * dt);
             }
             float slip = Mathf.DeltaAngle(TravelYaw, yaw);

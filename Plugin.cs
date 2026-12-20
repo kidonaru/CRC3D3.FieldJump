@@ -19,7 +19,6 @@ namespace CRC3D3.FieldJump
         private static ConfigEntry<KeyCode> previousDifficultyKey;
         private static ConfigEntry<KeyCode> nextDifficultyKey;
         private static ConfigEntry<RaceDifficulty> raceDifficulty;
-        private static ConfigEntry<bool> reduceGripOnTurnIn;
         private static ConfigEntry<bool> hideMobs;
         private static ConfigFile records;
         private static ConfigEntry<float> height;
@@ -36,7 +35,6 @@ namespace CRC3D3.FieldJump
         internal static KeyCode NextDifficultyKey => nextDifficultyKey.Value;
         internal static RaceDifficulty Difficulty => raceDifficulty.Value;
         internal static float RaceTopSpeed => Difficulty.Level().Kmh / 3.6f;
-        internal static bool ReduceGripOnTurnIn => reduceGripOnTurnIn.Value;
         internal static bool HideMobs => hideMobs.Value;
 
         private static string SpeedKey =>
@@ -75,10 +73,8 @@ namespace CRC3D3.FieldJump
                 $"キックボードグランプリの難易度。{levels}。自己ベストとゴーストは難易度ごとに保存する");
             if (!System.Enum.IsDefined(typeof(RaceDifficulty), raceDifficulty.Value))
                 raceDifficulty.Value = RaceDifficulty.Normal;
-            var obsoleteTopSpeed = Config.Bind(StreetRace.RaceId, "TopSpeedKmh", "");
-            Config.Remove(obsoleteTopSpeed.Definition);
-            reduceGripOnTurnIn = Config.Bind(StreetRace.RaceId, "ReduceGripOnTurnIn", false,
-                "レース中に高速で切り込んだとき、グリップを緩めて横滑りしやすくする");
+            foreach (var obsoleteKey in new[] { "TopSpeedKmh", "ReduceGripOnTurnIn" })
+                Config.Remove(Config.Bind(StreetRace.RaceId, obsoleteKey, "").Definition);
             hideMobs = Config.Bind(StreetRace.RaceId, "HideMobs", true,
                 "レース中だけフィールドのモブとメインメイド以外のNPCを非表示にする");
             reduceSkirtSway = Config.Bind("Motion", "ReduceSkirtSway", true,

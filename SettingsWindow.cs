@@ -248,7 +248,6 @@ namespace CRC3D3.FieldJump
                     }
                     view.EndLayout();
                 }
-                Toggle("高速で曲がるときにグリップを緩める", reduceGripOnTurnIn);
                 Toggle("モブと一般NPCを隠す（次のレースから）", hideMobs);
             }
 
