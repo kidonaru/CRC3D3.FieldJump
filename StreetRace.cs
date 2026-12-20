@@ -203,7 +203,8 @@ namespace CRC3D3.FieldJump
                     if (i + 1 < route.Length && Turn(i) > 15f)
                         models.Chevrons(path[i - 1], path[i], path[i + 1], HalfWidth(i) + 3f, jump.Geometry);
                 }
-                models.RoofBarrier(new Vector3(138.3f, 21, 45.9f), new Vector3(165.5f, 21, 60.7f), jump.Geometry);
+                models.LeftChevrons(new Vector3(138.3f, 21, 45.9f), new Vector3(165.5f, 21, 60.7f), jump.Geometry);
+                models.LeftChevrons(new Vector3(223, 23, 54), new Vector3(233, 23, 61.5f), jump.Geometry);
                 models.HideLightsOnRoad();
                 foreach (var ramp in ramps)
                     models.JumpRamp(ramp.Lip, ramp.Forward, RampRun, RampHeight);

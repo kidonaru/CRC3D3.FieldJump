@@ -108,8 +108,9 @@ namespace CRC3D3.FieldJump
 
             float Width(int span, float t)
             {
-                float blend = fromRoof && span == 0 ? t : toRoof && span == last - 1 ? 1f - t : 1f;
-                return Mathf.SmoothStep(5.4f, 10f, blend);
+                if (fromRoof && span == 0)
+                    return Mathf.SmoothStep(8f, 10f, t);
+                return toRoof && span == last - 1 ? Mathf.SmoothStep(5.4f, 10f, 1f - t) : 10f;
             }
 
             var previous = Section(Vector3.zero, Tangent(0), 0, Width(0, 0f));
@@ -243,7 +244,7 @@ namespace CRC3D3.FieldJump
             ChevronBoard(point + outside * offset + Vector3.up, outside, sign, 6f, geometry);
         }
 
-        internal void RoofBarrier(Vector3 start, Vector3 end, FieldGeometry geometry)
+        internal void LeftChevrons(Vector3 start, Vector3 end, FieldGeometry geometry)
         {
             var edge = end - start;
             ChevronBoard((start + end) * .5f, Vector3.Cross(Vector3.up, edge), -1f, edge.magnitude * .5f, geometry);
@@ -330,15 +331,25 @@ namespace CRC3D3.FieldJump
                 Project(1, new Color(1f, .77f, .01f));
                 Project(2, new Color(1f, .19f, .02f));
             }
-            int sequence = 0;
-            void Mark(Vector3 position, Vector3 forward, int color)
+            const float warningDistance = 48f;
+            const float curveAngle = 15f;
+            var arrows = new List<(Vector3 Position, Vector3 Forward, int Color)>();
+
+            float Turn(Vector3 a, Vector3 b) =>
+                Vector3.Angle(Vector3.ProjectOnPlane(a, Vector3.up), Vector3.ProjectOnPlane(b, Vector3.up));
+
+            bool BendsAhead(int index)
             {
-                float scale = bypass ? .65f : 1f;
-                var right = Vector3.Cross(Vector3.up, forward).normalized * (1.1f * scale);
-                var center = position + Vector3.up * .14f;
-                var half = forward * (1.52f * scale) + Vector3.up * .08f;
-                line.Quad(beams[bypass ? 1 : color, sequence++ % PulseSteps], center - right - half,
-                    center - right + half, center + right + half, center + right - half);
+                float distance = 0f;
+                for (int i = index + 1; i < arrows.Count; i++)
+                {
+                    distance += Vector3.Distance(arrows[i - 1].Position, arrows[i].Position);
+                    if (distance >= warningDistance)
+                        break;
+                    if (Turn(arrows[index].Forward, arrows[i].Forward) > curveAngle)
+                        return true;
+                }
+                return false;
             }
 
             Vector3 start = points[0];
@@ -347,8 +358,8 @@ namespace CRC3D3.FieldJump
                 var point = points[i];
                 var heading = (point - start).normalized;
                 var exit = i + 1 < points.Length ? (points[i + 1] - point).normalized : heading;
-                float turn = Vector3.Angle(Vector3.ProjectOnPlane(heading, Vector3.up), Vector3.ProjectOnPlane(exit, Vector3.up));
-                bool curve = turn > 15f;
+                float turn = Turn(heading, exit);
+                bool curve = turn > curveAngle;
                 float approach = 0f;
                 if (curve)
                 {
@@ -362,8 +373,8 @@ namespace CRC3D3.FieldJump
                 {
                     float distance = length * j / marks;
                     float remaining = length - distance;
-                    int paint = curve && remaining < 48f ? (remaining < 21f && turn > 30f ? 2 : 1) : 0;
-                    Mark(start + heading * distance, heading, paint);
+                    int paint = curve && remaining < warningDistance ? (remaining < 21f && turn > 30f ? 2 : 1) : 0;
+                    arrows.Add((start + heading * distance, heading, paint));
                 }
                 start = point;
                 if (!curve)
@@ -375,8 +386,20 @@ namespace CRC3D3.FieldJump
                     float t = (float)j / bends;
                     var a = Vector3.Lerp(entry, point, t);
                     var b = Vector3.Lerp(point, start, t);
-                    Mark(Vector3.Lerp(a, b, t), (b - a).normalized, t < .5f ? 1 : 0);
+                    arrows.Add((Vector3.Lerp(a, b, t), (b - a).normalized, t < .5f ? 1 : 0));
                 }
+            }
+            float scale = bypass ? .65f : 1f;
+            for (int i = 0; i < arrows.Count; i++)
+            {
+                var (position, forward, color) = arrows[i];
+                if (bypass || (color == 0 && BendsAhead(i)))
+                    color = 1;
+                var right = Vector3.Cross(Vector3.up, forward).normalized * (1.1f * scale);
+                var center = position + Vector3.up * .14f;
+                var half = forward * (1.52f * scale) + Vector3.up * .08f;
+                line.Quad(beams[color, i % PulseSteps], center - right - half,
+                    center - right + half, center + right + half, center + right - half);
             }
             var mesh = Place("RacingLine", line).GetComponent<MeshFilter>().sharedMesh;
             var uv = new Vector2[line.vertices.Count];
