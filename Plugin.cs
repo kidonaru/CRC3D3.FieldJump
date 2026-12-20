@@ -144,6 +144,16 @@ namespace CRC3D3.FieldJump
                 jump.Ride?.Passenger != __instance;
         }
 
+        [HarmonyPostfix, HarmonyPatch(typeof(Scourt.Utility.InputUtility), nameof(Scourt.Utility.InputUtility.GetKeyDown), typeof(KeyCode))]
+        private static void IgnoreRaceKeys(KeyCode key, ref bool __result)
+        {
+            if (!__result || (key != KeyCode.E && key != KeyCode.B))
+                return;
+            var player = PlayerMoveController.Instance;
+            if (player != null && player.TryGetComponent<Jump>(out var jump) && jump.Race != null)
+                __result = false;
+        }
+
         [HarmonyPrefix, HarmonyPatch(typeof(CRC.InputManager), nameof(CRC.InputManager.GetKeyDown))]
         private static bool AllowWalkToggle(CRC.VirtualKeyCode virtualKeyCode)
         {
