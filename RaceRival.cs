@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using CrcMove.Controller;
 using UnityEngine;
@@ -14,6 +15,7 @@ namespace CRC3D3.FieldJump
         private readonly bool autoFloor;
         private readonly float originalFloor;
         private readonly Scooter scooter;
+        private readonly List<MagicaCloth2.MagicaCloth> distanceCulled = new List<MagicaCloth2.MagicaCloth>();
         private bool resumeAnimation;
         private Ride.RideWind skirtWind;
 
@@ -36,6 +38,15 @@ namespace CRC3D3.FieldJump
             autoFloor = rider.body0.IsAutoSetFloorHeight;
             originalFloor = rider.body0.BoneHitHeightY;
             scooter = new Scooter(pose.Root);
+            foreach (var cloth in rider.body0.GetComponentsInChildren<MagicaCloth2.MagicaCloth>())
+            {
+                var length = cloth.SerializeData.cullingSettings.distanceCullingLength;
+                if (!length.use)
+                    continue;
+                length.use = false;
+                cloth.SetParameterChange();
+                distanceCulled.Add(cloth);
+            }
         }
 
         internal void Move(Vector3 position, Quaternion rotation, RideMotion motion, float tuck)
@@ -72,6 +83,11 @@ namespace CRC3D3.FieldJump
         {
             scooter.Destroy();
             skirtWind?.Restore();
+            foreach (var cloth in distanceCulled.Where(cloth => cloth != null))
+            {
+                cloth.SerializeData.cullingSettings.distanceCullingLength.use = true;
+                cloth.SetParameterChange();
+            }
             pose.Restore();
             if (pose.Root != null)
                 pose.Root.SetLocalPositionAndRotation(originalPosition, originalRotation);
