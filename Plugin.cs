@@ -154,6 +154,14 @@ namespace CRC3D3.FieldJump
             return player == null || !player.TryGetComponent<Jump>(out var jump) || jump.Ride == null;
         }
 
+        [HarmonyPrefix, HarmonyPatch(typeof(CRC.GameManager), nameof(CRC.GameManager.CallMainMenu))]
+        private static void RetireFromRace()
+        {
+            var player = PlayerMoveController.Instance;
+            if (player != null && player.TryGetComponent<Jump>(out var jump))
+                jump.Race?.Retire();
+        }
+
         [HarmonyPrefix, HarmonyPatch("SetFootGround")]
         private static bool UpdateGround(BaseMoveController __instance)
         {

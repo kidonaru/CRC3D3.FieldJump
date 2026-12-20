@@ -278,6 +278,14 @@ namespace CRC3D3.FieldJump
                 Place();
         }
 
+        internal void Retire()
+        {
+            jump.Dismount();
+            var rotation = Quaternion.LookRotation(route[1].Position - StartPoint);
+            player.SetPosWithChaser(StartPoint, rotation.eulerAngles);
+            player.Camera.aroundAngle = new Vector2(rotation.eulerAngles.y, player.Camera.aroundAngle.y);
+        }
+
         private void LateUpdate()
         {
             if (phase == Phase.Result && finishMs == 0)
