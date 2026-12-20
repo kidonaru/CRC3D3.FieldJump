@@ -471,7 +471,7 @@ namespace CRC3D3.FieldJump
             internal float Finish;
             internal bool Retired => Rider == null;
             internal float ProgressIndex { get; private set; }
-            private readonly float lane, turnIn, grip;
+            private readonly float lane, turnIn, pace;
             private readonly StreetRace race;
             private int next = 1, lastGate, bypass;
             private Vector3 destination;
@@ -483,11 +483,11 @@ namespace CRC3D3.FieldJump
             {
                 this.race = race;
                 ColorIndex = index;
-                (lane, turnIn, grip) = index switch
+                (lane, turnIn, pace) = index switch
                 {
                     0 => (-1.3f, .32f, 1f),
-                    1 => (1.3f, .24f, .7f),
-                    _ => (2.43f, .23f, .56f)
+                    1 => (1.3f, .24f, .92f),
+                    _ => (2.43f, .23f, .84f)
                 };
                 Position = route[0].Position + Vector3.right * (lane * .92f);
                 ground = Position.y;
@@ -500,7 +500,7 @@ namespace CRC3D3.FieldJump
             private bool CanJumpRoof(float run)
             {
                 var approach = Motion;
-                approach.Speed = Mathf.Min(Plugin.RaceTopSpeed, Mathf.Sqrt(Motion.Speed * Motion.Speed +
+                approach.Speed = Mathf.Min(Plugin.RaceTopSpeed * pace, Mathf.Sqrt(Motion.Speed * Motion.Speed +
                     2f * RideMotion.Acceleration * Mathf.Max(0f, run)));
                 float gravity = race.player.gravity;
                 float lift = Mathf.Min(approach.LaunchSpeed(RampHeight / RampRun), Mathf.Sqrt(2f * gravity * Plugin.JumpHeight));
@@ -551,7 +551,7 @@ namespace CRC3D3.FieldJump
             {
                 float radius = Vector3.ProjectOnPlane(route[i + 1].Position - route[i - 1].Position, Vector3.up).magnitude /
                     (2f * Mathf.Sin(Turn(i) * Mathf.Deg2Rad));
-                float limit = grip * RideMotion.MinGripRate * Mathf.Deg2Rad * radius;
+                float limit = pace * RideMotion.MinGripRate * Mathf.Deg2Rad * radius;
                 float rise = Grade(i - 1);
                 if (rise > 0f && Grade(i) <= LaunchGrade)
                     limit = Mathf.Min(limit, RideMotion.MinLaunchSpeed * Mathf.Sqrt(1f + rise * rise) / rise);
@@ -586,9 +586,9 @@ namespace CRC3D3.FieldJump
                     delta = escape;
                 }
                 float angle = Mathf.DeltaAngle(yaw, Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg);
-                var input = Vector2.up;
+                var input = Vector2.up * pace;
                 if (Mathf.Abs(angle) >= 15f)
-                    input = new Vector2(Mathf.Sign(angle), 1f).normalized;
+                    input = new Vector2(Mathf.Sign(angle), 1f).normalized * pace;
                 else if (Motion.Speed * Motion.Speed > target * target + 2f * RideMotion.Brake * brakingRoom)
                 {
                     input = Vector2.down;
