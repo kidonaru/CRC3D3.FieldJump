@@ -47,8 +47,7 @@ namespace CRC3D3.FieldJump
             float initialSlip = Mathf.DeltaAngle(TravelYaw, yaw);
             bool sliding = Mathf.Abs(Speed * Mathf.Sin(initialSlip * Mathf.Deg2Rad)) >= DriftStartSpeed;
             float limit = TurnRate * dt;
-            bool initiatingDrift = Mathf.Abs(input.x) >= .5f && input.x * angle > 0f && Mathf.Abs(angle) >= 15f;
-            if (racing && onRoad && Speed > RaceTurnLimit && !initiatingDrift && !sliding)
+            if (racing && onRoad && Speed > RaceTurnLimit && !sliding)
             {
                 float speedRatio = Mathf.InverseLerp(RaceTurnLimit, top, Speed);
                 limit = Mathf.Lerp(TurnRate, TopSpeedTurnRate, speedRatio) * dt;

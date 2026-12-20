@@ -504,7 +504,7 @@ namespace CRC3D3.FieldJump
                 ColorIndex = index;
                 (lane, turnIn, pace) = index switch
                 {
-                    0 => (-1.3f, .32f, 1f),
+                    0 => (-1.3f, .4f, 1f),
                     1 => (1.3f, .24f, .92f),
                     _ => (2.43f, .23f, .84f)
                 };
@@ -582,7 +582,8 @@ namespace CRC3D3.FieldJump
                 const float dt = 1f / TickRate;
                 var delta = destination - Position;
                 delta.y = 0f;
-                float lead = Mathf.Max(3f, Motion.Speed * turnIn);
+                float lookAhead = airborne && ColorIndex == 0 ? .9f : turnIn;
+                float lead = Mathf.Max(3f, Motion.Speed * lookAhead);
                 if (next < route.Length - 1 && delta.magnitude < lead)
                 {
                     if (bypass > 0 && bypass < roofBypass.Length - 1)
@@ -607,7 +608,10 @@ namespace CRC3D3.FieldJump
                 float angle = Mathf.DeltaAngle(yaw, Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg);
                 var input = Vector2.up * pace;
                 if (Mathf.Abs(angle) >= 15f)
-                    input = new Vector2(Mathf.Sign(angle), 1f).normalized * pace;
+                {
+                    if (Motion.Speed > RideMotion.RaceTurnLimit)
+                        input = Vector2.down;
+                }
                 else if (Motion.Speed * Motion.Speed > target * target + 2f * RideMotion.Brake * brakingRoom)
                 {
                     input = Vector2.down;
