@@ -10,7 +10,7 @@ namespace CRC3D3.FieldJump
 {
     [BepInPlugin("CRC3D3.FieldJump", "CRC3D3.FieldJump", "0.9.0")]
     [HarmonyPatch(typeof(BaseMoveController))]
-    public sealed class Plugin : BaseUnityPlugin
+    public sealed partial class Plugin : BaseUnityPlugin
     {
         private static ConfigEntry<KeyCode> jumpKey;
         private static ConfigEntry<KeyCode> rideKey;
@@ -98,6 +98,8 @@ namespace CRC3D3.FieldJump
 
         private void OnGUI()
         {
+            if (settings != null && settings.isShowWnd)
+                windows.OnGUI();
             if (Event.current.type != EventType.Repaint)
                 return;
             var player = PlayerMoveController.Instance;

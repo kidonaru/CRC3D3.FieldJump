@@ -2,6 +2,7 @@
 
 CRC 3D 3 のフィールドで、ジャンプや電動キックボードでの移動を楽しめる BepInEx プラグインです。
 
+- `Alt+J` で設定ウィンドウを開閉する。「フィールド」「レース」「操作キー」「ウィンドウ」の各タブで設定を変更できる。開閉キーは `BepInEx/config/CRC3D3.FieldJump.cfg` の `[Window]` にある `ToggleKey` で指定する
 - `Space` でジャンプする。ダッシュ中はより遠くまで跳べる
 - 主人公が歩き出したときや再びダッシュしたときに、同行メイドがすぐに反応する。遅れると加速し、近づくと減速する（`[Follow]` の `AdjustFollow` で切り替え可能）
 - 同行メイドは段差を自動で跳び越える。主人公が徒歩のときは、距離が開きすぎると主人公の近くにワープする
@@ -145,6 +146,8 @@ CRC 3D 3 のフィールドで、ジャンプや電動キックボードでの�
 ※これらの事項は https://kisskiss.tv/kiss/diary.php?no=558 を優先します。
 
 ## 開発
+
+初回ビルドの前に `git submodule update --init` で MTEUtils を取得してください。
 
 - `dotnet build -p:GameDir="D:\CRC 3D 3"` でビルドする。ゲーム本体の DLL を参照するため、`GameDir` または環境変数 `GAME_DIR` でゲームフォルダを指定する
 - ゲームを終了してから `dotnet build -p:GameDir="D:\CRC 3D 3" -p:Deploy=true` を実行すると、DLL が `BepInEx\plugins\CRC3D3.FieldJump\` にコピーされる
