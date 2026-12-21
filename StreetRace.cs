@@ -202,6 +202,7 @@ namespace CRC3D3.FieldJump
                 }
                 models.EdgeChevrons(new Vector3(-165, 21, 60.5f), new Vector3(-138, 21, 46), jump.Geometry, left: true);
                 models.EdgeChevrons(new Vector3(-149, 21, 74.6f), new Vector3(-121, 21, 59.3f), jump.Geometry, left: false);
+                models.RoofWall();
                 models.EdgeChevrons(new Vector3(138.3f, 21, 45.9f), new Vector3(165.5f, 21, 60.7f), jump.Geometry, left: true);
                 models.EdgeChevrons(new Vector3(223, 23, 54), new Vector3(233, 23, 61.5f), jump.Geometry, left: true);
                 models.HideLightsOnRoad();

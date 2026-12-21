@@ -293,6 +293,26 @@ namespace CRC3D3.FieldJump
             ChevronBoard(point + outside * offset + Vector3.up, outside, sign, 6f, geometry);
         }
 
+        internal void RoofWall()
+        {
+            var points = new[]
+            {
+                new Vector2(-139.02f, 42.05f), new Vector2(-63.2f, 42.05f),
+                new Vector2(-62, 42.29f), new Vector2(-60.97f, 42.97f),
+                new Vector2(-60.29f, 44), new Vector2(-60.05f, 45.2f), new Vector2(-60.05f, 46.1f)
+            };
+            for (int i = 1; i < points.Length; i++)
+            {
+                var center = (points[i - 1] + points[i]) * .5f;
+                var edge = points[i] - points[i - 1];
+                var wall = new GameObject("RoofWall") { layer = LayerMask.NameToLayer("BackGround") };
+                wall.transform.SetParent(root.transform, false);
+                wall.transform.position = new Vector3(center.x, 22.25f, center.y);
+                wall.transform.rotation = Quaternion.LookRotation(new Vector3(edge.x, 0, edge.y));
+                wall.AddComponent<BoxCollider>().size = new Vector3(.3f, 4.5f, edge.magnitude + .06f);
+            }
+        }
+
         internal void EdgeChevrons(Vector3 start, Vector3 end, FieldGeometry geometry, bool left)
         {
             var edge = end - start;
