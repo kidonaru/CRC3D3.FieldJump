@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
@@ -13,10 +14,13 @@ namespace CRC3D3.FieldJump
         private readonly List<Mesh> meshes = new List<Mesh>();
         private readonly List<Material> paints = new List<Material>();
         private readonly List<MeshRenderer> hiddenLights = new List<MeshRenderer>();
+        private readonly List<GameObject> suspendedCollisions = new List<GameObject>();
         private readonly List<GameObject> cameraBoxes = new List<GameObject>();
         private readonly List<(Vector3 Center, float HalfWidth)> roadSections = new List<(Vector3, float)>();
         private const float AsphaltHalfWidth = 7.5f;
-        private readonly MethodInfo addColliders;
+        private static readonly MethodInfo addColliders;
+        private static readonly MethodInfo getParent;
+        private static RaceModels racing;
         private readonly Shader shader;
         private readonly Material road, steel, white, yellow, orange, cyan, lime, pending, cleared;
         private readonly List<Transform> streetGates = new List<Transform>();
@@ -25,18 +29,26 @@ namespace CRC3D3.FieldJump
         private readonly Texture2D[] projections = new Texture2D[3];
         private readonly Material[,] beams = new Material[3, PulseSteps];
 
-        internal RaceModels()
+        static RaceModels()
         {
             var type = Type.GetType("CRC3D3.ModItemExplorer.Plugin.SelfModelPlacer, CRC3D3.ModItemExplorer.Plugin");
-            var parent = type?.GetMethod("GetOrCreateParent", BindingFlags.NonPublic | BindingFlags.Instance);
-            addColliders = type?.GetMethod("AddColliders", BindingFlags.NonPublic | BindingFlags.Static);
-            if (parent != null && addColliders?.GetParameters().Length == 3)
+            getParent = type?.GetMethod("GetOrCreateParent", BindingFlags.NonPublic | BindingFlags.Instance);
+            var add = type?.GetMethod("AddColliders", BindingFlags.NonPublic | BindingFlags.Static);
+            if (getParent == null || add?.GetParameters().Length != 3)
+                return;
+
+            addColliders = add;
+            new Harmony("CRC3D3.FieldJump.PlacedModels").Patch(addColliders,
+                postfix: new HarmonyMethod(typeof(RaceModels), nameof(OnCollidersAdded)));
+        }
+
+        internal RaceModels()
+        {
+            if (addColliders != null)
             {
-                var placer = type.GetProperty("instance").GetValue(null);
-                root.transform.SetParent(((GameObject)parent.Invoke(placer, null)).transform, false);
+                var placer = getParent.DeclaringType.GetProperty("instance").GetValue(null);
+                root.transform.SetParent(((GameObject)getParent.Invoke(placer, null)).transform, false);
             }
-            else
-                addColliders = null;
 
             shader = Array.Find(Resources.FindObjectsOfTypeAll<Shader>(),
                 s => s.name == "Universal Render Pipeline/Unlit") ?? Shader.Find("Universal Render Pipeline/Lit");
@@ -50,6 +62,43 @@ namespace CRC3D3.FieldJump
             lime = Paint(new Color(.72f, 1f, .02f));
             pending = Paint(new Color(.51f, .65f, .78f));
             cleared = Paint(new Color(.04f, .86f, .52f));
+        }
+
+        internal void SuspendPlacedCollisions()
+        {
+            if (root.transform.parent == null)
+                return;
+            racing = this;
+            SuspendCollisions(root.transform.parent.gameObject);
+        }
+
+        private static void OnCollidersAdded(GameObject __0)
+        {
+            if (racing != null && !__0.transform.IsChildOf(racing.root.transform))
+                racing.SuspendCollisions(__0);
+        }
+
+        private void SuspendCollisions(GameObject content)
+        {
+            foreach (var collider in content.GetComponentsInChildren<MeshCollider>(true))
+            {
+                var obj = collider.gameObject;
+                if (obj.name != "MIE:Collision" || !obj.activeSelf)
+                    continue;
+                suspendedCollisions.Add(obj);
+                obj.SetActive(false);
+            }
+        }
+
+        internal void RestorePlacedCollisions()
+        {
+            if (racing != this)
+                return;
+            racing = null;
+            foreach (var obj in suspendedCollisions)
+                if (obj != null)
+                    obj.SetActive(true);
+            suspendedCollisions.Clear();
         }
 
         private Material Paint(Color color)

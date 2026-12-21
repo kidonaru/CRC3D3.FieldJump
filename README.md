@@ -60,7 +60,9 @@ CRC 3D 3 のフィールドで、ジャンプや電動キックボードでの�
 | `B` | カウントダウン中と走行中は無効 |
 | `Esc` | レースを中止してスタート地点に戻り、メニューを開く |
 
-`Backspace` は `BepInEx/config/CRC3D3.FieldJump.cfg` の `[Input]` にある `ReturnToCheckpoint` で、`←` と `→` は `PreviousDifficulty` と `NextDifficulty` で変更できます。高架、ジャンプ台、旗、走行ラインはレース中だけ配置します。ModItemExplorer がある場合はその配置先と路面の当たり判定を利用し、配置プリセットには追加しません。
+`Backspace` は `BepInEx/config/CRC3D3.FieldJump.cfg` の `[Input]` にある `ReturnToCheckpoint` で、`←` と `→` は `PreviousDifficulty` と `NextDifficulty` で変更できます。高架、ジャンプ台、旗、走行ラインはレース中だけ配置します。
+
+ModItemExplorerで配置したモデルは、レース中も表示したまま当たり判定だけを無効にします。ゴールまたは中止で、各モデルの設定どおりに当たり判定が戻ります。レース用の高架や看板の当たり判定は有効です。配置プリセットは変更しません。
 
 対戦メイドは1周目のゴールでタイムが確定し、そのまま2周目を8秒ほど走ります。ゴールした車両はマップから消え、ほかの走者とは接触しなくなります。
 

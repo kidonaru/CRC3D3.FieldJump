@@ -173,15 +173,17 @@ namespace CRC3D3.FieldJump
                 ghost = GhostRun.Load(Plugin.GhostPath());
                 if (ghost != null && (ghost.FinishMs != previousBest || ghost.SplitsMs.Length != gateCount))
                     ghost = null;
-                foreach (var maid in RaceRival.Candidates(player))
-                    opponents.Add(new Opponent(this, maid, opponents.Count));
-                if (opponents.Count == 0)
+                var candidates = RaceRival.Candidates(player);
+                if (candidates.Length == 0)
                 {
                     Result("参加できる非同行メイドがいません");
                     return;
                 }
 
                 models = new RaceModels();
+                models.SuspendPlacedCollisions();
+                foreach (var maid in candidates)
+                    opponents.Add(new Opponent(this, maid, opponents.Count));
                 var path = Array.ConvertAll(route, p => p.Position);
                 models.RacingLine(path);
                 for (int i = 1; i < route.Length; i++)
@@ -738,6 +740,7 @@ namespace CRC3D3.FieldJump
 
         private void EndRace()
         {
+            models?.RestorePlacedCollisions();
             if (jump != null && jump.Race == this)
                 jump.Race = null;
             ghostRider?.Dispose();
