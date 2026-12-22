@@ -301,7 +301,6 @@ namespace CRC3D3.FieldJump
                 models.EdgeChevrons(new Vector3(-75, 0, -86), new Vector3(-84, 0, -97), jump.Geometry, left: true);
                 models.EdgeChevrons(new Vector3(-82, 0, -134), new Vector3(-72, 0, -143), jump.Geometry, left: true);
                 models.EdgeChevrons(new Vector3(-34, 0, -79), new Vector3(-43, 0, -90), jump.Geometry, left: true);
-                models.EdgeChevrons(new Vector3(-50, 0, -155), new Vector3(-48, 0, -167), jump.Geometry, left: true);
                 models.HideLightsOnRoad();
                 models.HideExitTree(jump.Geometry);
                 foreach (var ramp in ramps)
@@ -640,21 +639,17 @@ namespace CRC3D3.FieldJump
                 float room = 0f, reach = Plugin.RaceTopSpeed * Plugin.RaceTopSpeed / (2f * RideMotion.Brake);
                 for (int i = next; i < route.Length - 1 && room < reach; room += Run(i), i++)
                 {
-                    safeSpeed = Mathf.Min(safeSpeed, Reachable(SpeedLimit(i), room));
+                    safeSpeed = Mathf.Min(safeSpeed, RideMotion.BrakingSpeed(SpeedLimit(i), room));
                     float exit = RampExit(i + 1);
                     if (exit > 0f)
-                        safeSpeed = Mathf.Min(safeSpeed, Reachable(RampSpeed, room + Run(i) - exit - RampRun));
+                        safeSpeed = Mathf.Min(safeSpeed,
+                            RideMotion.BrakingSpeed(RampSpeed, room + Run(i) - exit - RampRun));
                 }
             }
 
-            private static float Reachable(float limit, float room) =>
-                Mathf.Sqrt(limit * limit + 2f * RideMotion.Brake * room);
-
             private float SpeedLimit(int i)
             {
-                float radius = Vector3.ProjectOnPlane(route[i + 1].Position - route[i - 1].Position, Vector3.up).magnitude /
-                    (2f * Mathf.Sin(Turn(i) * Mathf.Deg2Rad));
-                float limit = pace * RideMotion.MinGripRate * Mathf.Deg2Rad * radius;
+                float limit = pace * RideMotion.CornerSpeed(route[i - 1].Position, route[i].Position, route[i + 1].Position);
                 if (route[i].RoadToNext == Surface.Park)
                     limit = Mathf.Min(limit, 20f);
                 float rise = Grade(i - 1);

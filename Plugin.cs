@@ -377,7 +377,7 @@ namespace CRC3D3.FieldJump
             direction.y = 0f;
             var rotation = Quaternion.LookRotation(direction);
             Ride ??= new Ride(player, this);
-            player.Camera.aroundAngle = new Vector2(rotation.eulerAngles.y, 12f);
+            player.Camera.aroundAngle = new Vector2(rotation.eulerAngles.y, Ride.ViewPitch + Ride.ViewTilt);
             player.SetRotation(rotation);
             player.maid.body0.AddMoveControllerDelta(point - transform.position);
             Ride.Recover(point);

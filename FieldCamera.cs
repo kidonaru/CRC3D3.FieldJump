@@ -9,6 +9,25 @@ namespace CRC3D3.FieldJump
     {
         private static float distanceLimit = float.PositiveInfinity;
 
+        [HarmonyPrefix]
+        private static void FollowUphill(UltimateOrbitCamera __instance, ref Quaternion ___prevRotation,
+            ref float ___y, ref float ___yNowRotate)
+        {
+            var player = PlayerMoveController.Instance;
+            if (player == null || !player.isChasePlayerCamera || !player.IsFieldCameraMode || player.Camera == null ||
+                player.Camera.transform != __instance.transform ||
+                ___prevRotation != __instance.transform.rotation ||
+                !player.TryGetComponent<Jump>(out var jump) || jump.Ride == null)
+                return;
+
+            float turn = jump.Ride.TiltView();
+            __instance.transform.Rotate(turn, 0f, 0f, Space.Self);
+            // 前回の向きも揃え、外部からの視点変更と判定されるのを防ぐ。
+            ___prevRotation = __instance.transform.rotation;
+            ___y += turn;
+            ___yNowRotate += turn;
+        }
+
         [HarmonyPostfix]
         private static void AvoidWalls(UltimateOrbitCamera __instance, ref Vector3 ___prevPosition)
         {

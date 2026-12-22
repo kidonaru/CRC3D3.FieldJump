@@ -77,6 +77,18 @@ namespace CRC3D3.FieldJump
             return turn;
         }
 
+        internal static float CornerSpeed(Vector3 before, Vector3 point, Vector3 after)
+        {
+            var incoming = Vector3.ProjectOnPlane(point - before, Vector3.up);
+            var outgoing = Vector3.ProjectOnPlane(after - point, Vector3.up);
+            float radius = (incoming + outgoing).magnitude /
+                (2f * Mathf.Sin(Vector3.Angle(incoming, outgoing) * Mathf.Deg2Rad));
+            return MinGripRate * Mathf.Deg2Rad * radius;
+        }
+
+        internal static float BrakingSpeed(float limit, float room) =>
+            Mathf.Sqrt(limit * limit + 2f * Brake * room);
+
         internal float LaunchSpeed(float slope)
         {
             float vertical = Speed * slope / Mathf.Sqrt(1f + slope * slope);

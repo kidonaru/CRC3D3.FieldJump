@@ -424,33 +424,19 @@ namespace CRC3D3.FieldJump
             var line = new Model();
             const float warningDistance = 48f;
             const float curveAngle = 15f;
-            var arrows = new List<(Vector3 Position, Vector3 Forward, int Color)>();
-
-            float Turn(Vector3 a, Vector3 b) =>
-                Vector3.Angle(Vector3.ProjectOnPlane(a, Vector3.up), Vector3.ProjectOnPlane(b, Vector3.up));
-
-            bool BendsAhead(int index)
-            {
-                float distance = 0f;
-                for (int i = index + 1; i < arrows.Count; i++)
-                {
-                    distance += Vector3.Distance(arrows[i - 1].Position, arrows[i].Position);
-                    if (distance >= warningDistance)
-                        break;
-                    if (Turn(arrows[index].Forward, arrows[i].Forward) > curveAngle)
-                        return true;
-                }
-                return false;
-            }
+            var arrows = new List<(Vector3 Position, Vector3 Forward, float SpeedLimit)>();
 
             Vector3 start = points[0];
+            float startLimit = float.PositiveInfinity;
             for (int i = 1; i < points.Length; i++)
             {
                 var point = points[i];
                 var heading = (point - start).normalized;
                 var exit = i + 1 < points.Length ? (points[i + 1] - point).normalized : heading;
-                float turn = Turn(heading, exit);
-                bool curve = turn > curveAngle;
+                bool curve = Vector3.Angle(Vector3.ProjectOnPlane(heading, Vector3.up),
+                    Vector3.ProjectOnPlane(exit, Vector3.up)) > curveAngle;
+                float limit = i + 1 < points.Length
+                    ? RideMotion.CornerSpeed(points[i - 1], point, points[i + 1]) : float.PositiveInfinity;
                 float approach = 0f;
                 if (curve)
                 {
@@ -461,13 +447,10 @@ namespace CRC3D3.FieldJump
                 float length = Vector3.Distance(start, entry);
                 int marks = Mathf.Max(1, Mathf.RoundToInt(length / 7f));
                 for (int j = 0; j < marks; j++)
-                {
-                    float distance = length * j / marks;
-                    float remaining = length - distance;
-                    int paint = curve && remaining < warningDistance ? (remaining < 21f && turn > 30f ? 2 : 1) : 0;
-                    arrows.Add((start + heading * distance, heading, paint));
-                }
+                    arrows.Add((start + heading * (length * j / marks), heading,
+                        j == 0 ? startLimit : float.PositiveInfinity));
                 start = point;
+                startLimit = curve ? float.PositiveInfinity : limit;
                 if (!curve)
                     continue;
                 start = point + exit * approach;
@@ -477,18 +460,26 @@ namespace CRC3D3.FieldJump
                     float t = (float)j / bends;
                     var a = Vector3.Lerp(entry, point, t);
                     var b = Vector3.Lerp(point, start, t);
-                    arrows.Add((Vector3.Lerp(a, b, t), (b - a).normalized, t < .5f ? 1 : 0));
+                    arrows.Add((Vector3.Lerp(a, b, t), (b - a).normalized, limit));
                 }
+            }
+
+            var colors = new int[arrows.Count];
+            float speed = float.PositiveInfinity, clear = float.PositiveInfinity;
+            for (int i = arrows.Count - 1; i >= 0; i--)
+            {
+                float gap = i + 1 < arrows.Count ? Vector3.Distance(arrows[i].Position, arrows[i + 1].Position) : 0f;
+                speed = Mathf.Min(arrows[i].SpeedLimit, RideMotion.BrakingSpeed(speed, gap));
+                clear = speed < Plugin.RaceTopSpeed ? 0f : clear + gap;
+                colors[i] = clear == 0f ? 2 : clear < warningDistance ? 1 : 0;
             }
             for (int i = skipFirst ? 1 : 0; i < arrows.Count; i++)
             {
-                var (position, forward, color) = arrows[i];
-                if (color == 0 && BendsAhead(i))
-                    color = 1;
+                var (position, forward, _) = arrows[i];
                 var right = Vector3.Cross(Vector3.up, forward).normalized * 1.1f;
                 var center = position + Vector3.up * .14f;
                 var half = forward * 1.52f + Vector3.up * .08f;
-                line.Quad(beams[color, i % PulseSteps], center - right - half,
+                line.Quad(beams[colors[i], i % PulseSteps], center - right - half,
                     center - right + half, center + right + half, center + right - half);
             }
             var mesh = Place("RacingLine", line).GetComponent<MeshFilter>().sharedMesh;

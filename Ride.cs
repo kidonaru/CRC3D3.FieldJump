@@ -12,7 +12,8 @@ namespace CRC3D3.FieldJump
         internal float TurnLimitSpeed => Racing ? RideMotion.RaceTurnLimit : RideMotion.FieldTopSpeed;
         private const float MaxGroundStep = 0.3f;
         private const float ViewDistance = 5.5f;
-        private const float ViewPitch = 12f;
+        internal const float ViewPitch = 12f;
+        internal float ViewTilt { get; private set; }
         private readonly Scooter scooter;
         internal RideSound Sound { get; }
         private Vector3 travel;
@@ -89,6 +90,14 @@ namespace CRC3D3.FieldJump
             passengerWind = null;
             Passenger = null;
             scooter.SetTandem(false);
+        }
+
+        internal float TiltView()
+        {
+            float before = ViewTilt;
+            float uphill = Racing ? Mathf.Min(0f, scooter.Pitch) : 0f;
+            ViewTilt = Mathf.Lerp(before, uphill, 1f - Mathf.Exp(-5f * Time.deltaTime));
+            return ViewTilt - before;
         }
 
         internal void FinishRace() => motion.Speed = Mathf.Min(motion.Speed, RideMotion.FieldTopSpeed);
@@ -273,8 +282,10 @@ namespace CRC3D3.FieldJump
                 return;
             if (Mathf.Approximately(camera.distance, ViewDistance))
                 camera.distance = initialDistance;
-            if (Mathf.Approximately(camera.aroundAngle.y, ViewPitch))
-                camera.aroundAngle = new Vector2(camera.aroundAngle.x, initialPitch);
+            float viewPitch = camera.aroundAngle.y - ViewTilt;
+            if (Mathf.Abs(viewPitch - ViewPitch) < .01f)
+                viewPitch = initialPitch;
+            camera.aroundAngle = new Vector2(camera.aroundAngle.x, viewPitch);
         }
 
         internal sealed class RideWind
