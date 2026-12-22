@@ -80,7 +80,7 @@ public static class ParkCheck
             var arg = new System.Type[] { typeof(KeyCode) };
             h.Patch(type.GetMethod("GetKey", arg), null, new HarmonyMethod(typeof(ParkCheck).GetMethod("Hold")));
             h.Patch(type.GetMethod("GetKeyDown", arg), null, new HarmonyMethod(typeof(ParkCheck).GetMethod("Press")));
-            foreach (var line in new[] { "中間ルート", "外回り", "内回り", "大外回り" })
+            foreach (var line in new[] { "中間ルート", "外回り", "大外回り" })
             {
                 var approach = new Vector3(238, 12, -139);
                 var path = new System.Collections.Generic.List<Vector3>
@@ -114,7 +114,7 @@ public static class ParkCheck
                     path.Add(new Vector3(-23, -1, -148));
                     path.Add(new Vector3(-31, 0, -174));
                 }
-                else if (line == "大外回り")
+                else
                 {
                     path.Add(new Vector3(-8, 0, -63));
                     path.Add(new Vector3(-30, 0, -70.3f));
@@ -122,23 +122,14 @@ public static class ParkCheck
                     path.Add(new Vector3(-67, 0, -91));
                     path.Add(new Vector3(-76, 0, -101));
                     path.Add(new Vector3(-79.5f, 0, -116));
-                    path.Add(new Vector3(-78, 0, -128));
-                    path.Add(new Vector3(-70, 0, -137.5f));
-                    path.Add(new Vector3(-60, 0, -141));
-                    path.Add(new Vector3(-51, 0, -141.5f));
-                    path.Add(new Vector3(-45, 0, -147.5f));
-                    path.Add(new Vector3(-43, 0, -160));
-                    path.Add(new Vector3(-42, 0, -180));
-                }
-                else
-                {
-                    path.Add(new Vector3(14, 0, -88));
-                    path.Add(new Vector3(18, -1, -103));
-                    path.Add(new Vector3(25, -1, -119));
-                    path.Add(new Vector3(10, -1, -143));
-                    path.Add(new Vector3(-7, -1, -166));
-                    path.Add(new Vector3(-21, 0, -179));
-                    path.Add(new Vector3(-38, 0, -188));
+                    path.Add(new Vector3(-78, 0, -126));
+                    path.Add(new Vector3(-73, 0, -134.5f));
+                    path.Add(new Vector3(-67, 0, -141.5f));
+                    path.Add(new Vector3(-60.7f, 0, -149));
+                    path.Add(new Vector3(-53.5f, 0, -157));
+                    path.Add(new Vector3(-47.5f, 0, -166.5f));
+                    path.Add(new Vector3(-43.8f, 0, -175));
+                    path.Add(new Vector3(-41.5f, 0, -184));
                 }
                 path.Add(line == "外回り" ? new Vector3(-43, 0, -198) : exit);
                 path.Add(new Vector3(-38, 0, -205));

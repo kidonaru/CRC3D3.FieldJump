@@ -13,7 +13,8 @@ namespace CRC3D3.FieldJump
         private readonly GameObject root = new GameObject("FieldJump.Race");
         private readonly List<Mesh> meshes = new List<Mesh>();
         private readonly List<Material> paints = new List<Material>();
-        private readonly List<MeshRenderer> hiddenLights = new List<MeshRenderer>();
+        private readonly List<MeshRenderer> hiddenParts = new List<MeshRenderer>();
+        private readonly List<Collider> hiddenTrunks = new List<Collider>();
         private RaceTree tree;
         private readonly List<GameObject> suspendedCollisions = new List<GameObject>();
         private readonly List<GameObject> cameraBoxes = new List<GameObject>();
@@ -249,13 +250,31 @@ namespace CRC3D3.FieldJump
                 {
                     if (!piece.enabled)
                         continue;
-                    hiddenLights.Add(piece);
+                    hiddenParts.Add(piece);
                     piece.enabled = false;
                 }
             }
         }
 
-        internal void HideExitTree(FieldGeometry geometry) => tree = new RaceTree(geometry);
+        internal void HideTrees(FieldGeometry geometry)
+        {
+            tree = new RaceTree(geometry);
+            var plazaTrees = new[] { new Vector3(-10.6f, 3f, 249.2f), new Vector3(10.6f, 3f, 249.3f) };
+            foreach (var part in Object.FindObjectsOfType<MeshRenderer>())
+            {
+                if (!part.enabled || !part.name.StartsWith("crc_TreeC_", StringComparison.Ordinal) ||
+                    !Array.Exists(plazaTrees, part.bounds.Contains))
+                    continue;
+                hiddenParts.Add(part);
+                part.enabled = false;
+            }
+            foreach (var center in new[] { RaceTree.Center, plazaTrees[0], plazaTrees[1] })
+            foreach (var trunk in Physics.OverlapSphere(center, .5f, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore))
+            {
+                trunk.enabled = false;
+                hiddenTrunks.Add(trunk);
+            }
+        }
 
         private void PlaceRoad(string name, Model deck, Vector3 position)
         {
@@ -312,11 +331,12 @@ namespace CRC3D3.FieldJump
 
         internal void Chevrons(Vector3 before, Vector3 point, Vector3 after, float offset, FieldGeometry geometry)
         {
-            var incoming = Vector3.ProjectOnPlane(point - before, Vector3.up).normalized;
-            var outgoing = Vector3.ProjectOnPlane(after - point, Vector3.up).normalized;
-            var outside = (incoming - outgoing).normalized;
-            float sign = Mathf.Sign(Vector3.Dot(Vector3.Cross(Vector3.up, outside), outgoing));
-            ChevronBoard(point + outside * offset + Vector3.up, outside, sign, 6f, geometry);
+            var incoming = (point - before) / Vector3.ProjectOnPlane(point - before, Vector3.up).magnitude;
+            var outgoing = (after - point) / Vector3.ProjectOnPlane(after - point, Vector3.up).magnitude;
+            var outside = Vector3.ProjectOnPlane(incoming - outgoing, Vector3.up).normalized;
+            var center = point + outside * offset + Vector3.up;
+            var half = (incoming + outgoing).normalized * 6f;
+            EdgeChevrons(center - half, center + half, geometry, left: Vector3.Cross(incoming, outgoing).y < 0f);
         }
 
         internal void RoofWall()
@@ -343,12 +363,7 @@ namespace CRC3D3.FieldJump
         {
             var edge = end - start;
             float sign = left ? -1f : 1f;
-            var outside = Vector3.Cross(edge, Vector3.up) * sign;
-            ChevronBoard((start + end) * .5f, outside, sign, edge.magnitude * .5f, geometry);
-        }
-
-        private void ChevronBoard(Vector3 center, Vector3 outside, float sign, float halfWidth, FieldGeometry geometry)
-        {
+            float halfWidth = edge.magnitude * .5f;
             var board = new Model();
             board.Quad(steel, new Vector3(-halfWidth, 0), new Vector3(-halfWidth, 3),
                 new Vector3(halfWidth, 3), new Vector3(halfWidth, 0));
@@ -365,7 +380,9 @@ namespace CRC3D3.FieldJump
                 }
             }
             var signboard = Place("Chevrons", board);
-            signboard.transform.SetPositionAndRotation(center, Quaternion.LookRotation(outside));
+            var outside = Vector3.Cross(edge, Vector3.up) * sign;
+            signboard.transform.SetPositionAndRotation((start + end) * .5f,
+                Quaternion.LookRotation(outside, Vector3.Cross(outside, edge) * sign));
             signboard.layer = LayerMask.NameToLayer("BackGround");
             var bounds = signboard.GetComponent<MeshFilter>().sharedMesh.bounds;
             var collider = signboard.AddComponent<BoxCollider>();
@@ -626,9 +643,12 @@ namespace CRC3D3.FieldJump
                     box.SetActive(false);
                     Object.Destroy(box);
                 }
-            foreach (var part in hiddenLights)
+            foreach (var part in hiddenParts)
                 if (part != null)
                     part.enabled = true;
+            foreach (var trunk in hiddenTrunks)
+                if (trunk != null)
+                    trunk.enabled = true;
             tree?.Restore();
             if (root != null)
             {

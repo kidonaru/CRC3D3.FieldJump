@@ -13,6 +13,7 @@ namespace CRC3D3.FieldJump
     internal sealed class RaceEntry : MonoBehaviour
     {
         private const string Title = "キックボードグランプリ";
+        private const float PromptSpeed = 5f;
         private static RaceEntry entry;
         private GameObject marker;
         private FastTravelData destination;
@@ -70,7 +71,8 @@ namespace CRC3D3.FieldJump
                 marker.SetActive(visible);
 
             bool ready = visible && InRange(player) && jump.CanStartRace && Plugin.CanUseField(player, player) &&
-                Plugin.CanControl(player) && !player.IsSetMovePoint && !player.AnimationManager.IsPlayingClip;
+                Plugin.CanControl(player) && !player.IsSetMovePoint && !player.AnimationManager.IsPlayingClip &&
+                (jump.Ride == null || Mathf.Abs(jump.Ride.SignedSpeed) < PromptSpeed);
             bool start = ready && player.IsStartEvent;
             SetPrompt(ready && !start);
             if (promptVisible)
