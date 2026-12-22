@@ -77,6 +77,25 @@ namespace CRC3D3.FieldJump
                 new Vector3(-43, 0, -153),
                 new Vector3(-41, 0, -171),
                 parkExit.Position
+            },
+            new[]
+            {
+                parkEntrance.Position,
+                new Vector3(17, 0, -61.5f),
+                new Vector3(-8, 0, -63),
+                new Vector3(-30, 0, -70.3f),
+                new Vector3(-50, 0, -83),
+                new Vector3(-67, 0, -91),
+                new Vector3(-76, 0, -101),
+                new Vector3(-79.5f, 0, -116),
+                new Vector3(-78, 0, -128),
+                new Vector3(-70, 0, -137.5f),
+                new Vector3(-60, 0, -141),
+                new Vector3(-51, 0, -141.5f),
+                new Vector3(-45, 0, -147.5f),
+                new Vector3(-43, 0, -160),
+                new Vector3(-42, 0, -180),
+                parkExit.Position
             }
         };
 
@@ -278,10 +297,13 @@ namespace CRC3D3.FieldJump
                 FountainBend(new Vector3(71, 1, 436), new Vector3(60, 1, 432));
                 FountainBend(new Vector3(60, 1, 432), new Vector3(54, 1, 427));
                 FountainBend(new Vector3(54, 1, 427), new Vector3(47, 1, 417));
-                models.EdgeChevrons(new Vector3(-10, 0, -60), new Vector3(-21, 0, -66), jump.Geometry, left: true);
+                models.EdgeChevrons(new Vector3(-19, 0, -58), new Vector3(-30, 0, -64), jump.Geometry, left: true);
+                models.EdgeChevrons(new Vector3(-75, 0, -86), new Vector3(-84, 0, -97), jump.Geometry, left: true);
+                models.EdgeChevrons(new Vector3(-82, 0, -134), new Vector3(-72, 0, -143), jump.Geometry, left: true);
                 models.EdgeChevrons(new Vector3(-34, 0, -79), new Vector3(-43, 0, -90), jump.Geometry, left: true);
                 models.EdgeChevrons(new Vector3(-50, 0, -155), new Vector3(-48, 0, -167), jump.Geometry, left: true);
                 models.HideLightsOnRoad();
+                models.HideExitTree(jump.Geometry);
                 foreach (var ramp in ramps)
                     models.JumpRamp(ramp.Lip, ramp.Forward, RampRun, RampHeight);
 

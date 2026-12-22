@@ -14,6 +14,7 @@ namespace CRC3D3.FieldJump
         private readonly List<Mesh> meshes = new List<Mesh>();
         private readonly List<Material> paints = new List<Material>();
         private readonly List<MeshRenderer> hiddenLights = new List<MeshRenderer>();
+        private RaceTree tree;
         private readonly List<GameObject> suspendedCollisions = new List<GameObject>();
         private readonly List<GameObject> cameraBoxes = new List<GameObject>();
         private readonly List<(Vector3 Center, float HalfWidth)> roadSections = new List<(Vector3, float)>();
@@ -253,6 +254,8 @@ namespace CRC3D3.FieldJump
                 }
             }
         }
+
+        internal void HideExitTree(FieldGeometry geometry) => tree = new RaceTree(geometry);
 
         private void PlaceRoad(string name, Model deck, Vector3 position)
         {
@@ -635,6 +638,7 @@ namespace CRC3D3.FieldJump
             foreach (var part in hiddenLights)
                 if (part != null)
                     part.enabled = true;
+            tree?.Restore();
             if (root != null)
             {
                 root.SetActive(false);

@@ -80,7 +80,7 @@ public static class ParkCheck
             var arg = new System.Type[] { typeof(KeyCode) };
             h.Patch(type.GetMethod("GetKey", arg), null, new HarmonyMethod(typeof(ParkCheck).GetMethod("Hold")));
             h.Patch(type.GetMethod("GetKeyDown", arg), null, new HarmonyMethod(typeof(ParkCheck).GetMethod("Press")));
-            foreach (var line in new[] { "中間ルート", "外回り", "内回り" })
+            foreach (var line in new[] { "中間ルート", "外回り", "内回り", "大外回り" })
             {
                 var approach = new Vector3(238, 12, -139);
                 var path = new System.Collections.Generic.List<Vector3>
@@ -91,12 +91,12 @@ public static class ParkCheck
                     new Vector3(114, 7, -63.5f),
                     new Vector3(65, 0, -63),
                     entrance,
-                    new Vector3(17, 0, line == "外回り" ? -65 : -69)
+                    new Vector3(17, 0, line == "大外回り" ? -61.5f : line == "外回り" ? -65 : -69)
                 };
                 float jumpZ = float.NegativeInfinity;
                 if (line == "外回り")
                 {
-                    jumpZ = -114f;
+                    jumpZ = -108f;
                     path.Add(new Vector3(-2, 0, -71));
                     path.Add(new Vector3(-18, 0, -80));
                     path.Add(new Vector3(-31, 0, -93));
@@ -113,6 +113,22 @@ public static class ParkCheck
                     path.Add(new Vector3(-18, -1, -129));
                     path.Add(new Vector3(-23, -1, -148));
                     path.Add(new Vector3(-31, 0, -174));
+                }
+                else if (line == "大外回り")
+                {
+                    path.Add(new Vector3(-8, 0, -63));
+                    path.Add(new Vector3(-30, 0, -70.3f));
+                    path.Add(new Vector3(-50, 0, -83));
+                    path.Add(new Vector3(-67, 0, -91));
+                    path.Add(new Vector3(-76, 0, -101));
+                    path.Add(new Vector3(-79.5f, 0, -116));
+                    path.Add(new Vector3(-78, 0, -128));
+                    path.Add(new Vector3(-70, 0, -137.5f));
+                    path.Add(new Vector3(-60, 0, -141));
+                    path.Add(new Vector3(-51, 0, -141.5f));
+                    path.Add(new Vector3(-45, 0, -147.5f));
+                    path.Add(new Vector3(-43, 0, -160));
+                    path.Add(new Vector3(-42, 0, -180));
                 }
                 else
                 {

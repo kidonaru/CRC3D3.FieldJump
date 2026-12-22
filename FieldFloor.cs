@@ -108,7 +108,7 @@ namespace CRC3D3.FieldJump
         }
 
         // 描画専用メッシュから衝突判定に必要な座標と三角形だけを取得する。
-        private static Mesh ReadGeometry(Mesh source)
+        internal static Mesh ReadGeometry(Mesh source)
         {
             const VertexAttribute position = VertexAttribute.Position;
             if (source.GetVertexAttributeFormat(position) != VertexAttributeFormat.Float32 ||
@@ -160,6 +160,16 @@ namespace CRC3D3.FieldJump
             };
         }
 
+        internal void Refresh(Mesh source)
+        {
+            if (!copies.TryGetValue(source, out var old) || old == null)
+                return;
+            var copy = copies[source] = ReadGeometry(source);
+            foreach (var probe in probes.Values)
+                if (probe.sharedMesh == old)
+                    probe.sharedMesh = copy;
+            Object.Destroy(old);
+        }
 
         internal GameObject AddCameraBox(BoxCollider source)
         {
