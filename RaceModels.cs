@@ -23,6 +23,7 @@ namespace CRC3D3.FieldJump
         private static RaceModels racing;
         private readonly Shader shader;
         private readonly Material road, steel, white, yellow, orange, cyan, lime, pending, cleared;
+        private readonly Material glass, edge, seam;
         private readonly List<Transform> streetGates = new List<Transform>();
         private GameObject streetArrow;
         private const int PulseSteps = 10;
@@ -54,6 +55,9 @@ namespace CRC3D3.FieldJump
                 s => s.name == "Universal Render Pipeline/Unlit") ?? Shader.Find("Universal Render Pipeline/Lit");
 
             road = Paint(new Color(.23f, .27f, .33f));
+            glass = Glass();
+            edge = Paint(new Color(.04f, .64f, .66f));
+            seam = Paint(new Color(.72f, .96f, 1f, .47f));
             steel = Paint(new Color(.055f, .08f, .13f));
             white = Paint(Color.white);
             yellow = Paint(new Color(1f, .7f, .03f));
@@ -62,6 +66,9 @@ namespace CRC3D3.FieldJump
             lime = Paint(new Color(.72f, 1f, .02f));
             pending = Paint(new Color(.51f, .65f, .78f));
             cleared = Paint(new Color(.04f, .86f, .52f));
+            Project(0, new Color(.01f, .85f, 1f));
+            Project(1, new Color(1f, .77f, .01f));
+            Project(2, new Color(1f, .19f, .02f));
         }
 
         internal void SuspendPlacedCollisions()
@@ -122,12 +129,24 @@ namespace CRC3D3.FieldJump
             mat.renderQueue = (int)RenderQueue.Transparent;
         }
 
+        private Material Glass()
+        {
+            var panel = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? shader);
+            paints.Add(panel);
+            panel.SetColor("_BaseColor", new Color(.19f, .71f, .88f, .32f));
+            panel.SetFloat("_Smoothness", .94f);
+            panel.SetFloat("_Metallic", .12f);
+            Translucent(panel);
+            panel.renderQueue = (int)RenderQueue.Transparent - 10;
+            return panel;
+        }
+
         internal void Road(ArraySegment<Vector3> path, bool elevated, bool fromRoof, bool toRoof)
         {
             var deck = new Model();
-            var edge = elevated ? Paint(new Color(.04f, .64f, .66f)) : white;
+            var joints = elevated ? new Model() : null;
             var colors = elevated
-                ? new[] { road, edge, white, edge, road, edge, white, edge, road, steel }
+                ? new[] { road, edge, white, edge, glass, edge, white, edge, road, glass }
                 : new[] { yellow, white, road, white, yellow };
             int last = path.Count - 1;
             Vector3 Span(int i) => Vector3.ProjectOnPlane(path[i + 1] - path[i], Vector3.up);
@@ -196,6 +215,9 @@ namespace CRC3D3.FieldJump
                         int next = (k + 1) % current.Length;
                         deck.Quad(colors[k], previous[k], current[k], current[next], previous[next]);
                     }
+                    if (elevated && step % 4 == 0)
+                        joints.Quad(seam, current[4], current[5], Vector3.Lerp(current[5], previous[5], .05f),
+                            Vector3.Lerp(current[4], previous[4], .05f));
                     previous = current;
                 }
             }
@@ -203,6 +225,7 @@ namespace CRC3D3.FieldJump
             {
                 deck.Quad(steel, previous[9], previous[8], previous[1], previous[0]);
                 PlaceRoad("Viaduct", deck, path[0]);
+                Place("GlassJoints", joints).transform.position = path[0];
             }
             else
                 Place("Asphalt", deck).transform.position = path[0];
@@ -393,12 +416,9 @@ namespace CRC3D3.FieldJump
             }
         }
 
-        internal void RacingLine(Vector3[] points)
+        internal void RacingLine(Vector3[] points, bool skipFirst = false)
         {
             var line = new Model();
-            Project(0, new Color(.01f, .85f, 1f));
-            Project(1, new Color(1f, .77f, .01f));
-            Project(2, new Color(1f, .19f, .02f));
             const float warningDistance = 48f;
             const float curveAngle = 15f;
             var arrows = new List<(Vector3 Position, Vector3 Forward, int Color)>();
@@ -457,7 +477,7 @@ namespace CRC3D3.FieldJump
                     arrows.Add((Vector3.Lerp(a, b, t), (b - a).normalized, t < .5f ? 1 : 0));
                 }
             }
-            for (int i = 0; i < arrows.Count; i++)
+            for (int i = skipFirst ? 1 : 0; i < arrows.Count; i++)
             {
                 var (position, forward, color) = arrows[i];
                 if (color == 0 && BendsAhead(i))

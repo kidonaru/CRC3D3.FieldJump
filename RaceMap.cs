@@ -147,7 +147,13 @@ namespace CRC3D3.FieldJump
                 }
                 bool active = i > last && i <= target;
                 Color road = overview ? Blue : active ? Lime : i <= last ? Mint : Ice;
-                Stroke(a, b, pass == 0 ? border : active ? 2.3f : 1.6f, pass == 0 ? Navy : road);
+                float radius = pass == 0 ? border : active ? 2.3f : 1.6f;
+                Color color = pass == 0 ? Navy : road;
+                Stroke(a, b, radius, color);
+                foreach (var branch in parkBranches)
+                    if (route[i - 1].Position == branch[0])
+                        for (int j = 1; j < branch.Length; j++)
+                            Stroke(MapPoint(branch[j - 1]), MapPoint(branch[j]), radius, color);
             }
             for (int i = 1; i < route.Length; i++)
             {

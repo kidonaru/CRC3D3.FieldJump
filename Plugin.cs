@@ -37,14 +37,14 @@ namespace CRC3D3.FieldJump
         internal static float RaceTopSpeed => Difficulty.Level().Kmh / 3.6f;
         internal static bool HideMobs => hideMobs.Value;
 
-        private static string SpeedKey =>
-            Difficulty.Level().Kmh.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        private static string CourseKey =>
+            "Fountain16_" + Difficulty.Level().Kmh.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         internal static ConfigEntry<int> PersonalBestTimeMs() => records.Bind(StreetRace.RaceId,
-            $"BestTimeMs_{SpeedKey}Kmh", 0, "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
+            $"BestTimeMs_{CourseKey}Kmh", 0, "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
 
         internal static string GhostPath() =>
-            System.IO.Path.Combine(Paths.ConfigPath, $"CRC3D3.FieldJump.ghost_{SpeedKey}Kmh.bin");
+            System.IO.Path.Combine(Paths.ConfigPath, $"CRC3D3.FieldJump.ghost_{CourseKey}Kmh.bin");
 
         internal static void SelectDifficulty()
         {

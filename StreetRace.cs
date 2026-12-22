@@ -20,25 +20,65 @@ namespace CRC3D3.FieldJump
         private static readonly (Vector3 Lip, Vector3 Forward)[] ramps =
         {
             (new Vector3(-230, -.04f, 289), new Vector3(-5, 0, -6).normalized),
-            (new Vector3(171, 0, 110), Vector3.right),
-            (new Vector3(46, 22, -130), Vector3.left)
+            (new Vector3(171, 0, 110), Vector3.right)
         };
 
-        private enum Surface { Existing, Viaduct, Asphalt, Roof }
+        private enum Surface { Existing, Viaduct, Asphalt, Roof, Park }
 
         private readonly struct Point
         {
             internal readonly Vector3 Position;
             internal readonly Surface RoadToNext;
             internal readonly bool Gate;
+            internal readonly bool AutoChevrons;
 
-            internal Point(float x, float y, float z, Surface roadToNext = Surface.Existing, bool gate = false)
+            internal Point(float x, float y, float z, Surface roadToNext = Surface.Existing, bool gate = false,
+                bool autoChevrons = true)
             {
                 Position = new Vector3(x, y, z);
                 RoadToNext = roadToNext;
                 Gate = gate;
+                AutoChevrons = autoChevrons && roadToNext != Surface.Park;
             }
         }
+
+        private static readonly Point fountainEntrance = new Point(55, 0, 404, gate: true);
+        private static readonly Point parkEntrance = new Point(36, 0, -64, Surface.Park, gate: true);
+        private static readonly Point parkFork = new Point(17, 0, -69, Surface.Park);
+        private static readonly Point parkExit = new Point(-38, 0, -198, Surface.Park, gate: true);
+        private static readonly Vector3[][] parkBranches =
+        {
+            new[]
+            {
+                parkFork.Position,
+                new Vector3(3, 0, -79),
+                new Vector3(-7, 0, -93),
+                new Vector3(-10, -1, -99),
+                new Vector3(-14, -1, -111),
+                new Vector3(-18, -1, -129),
+                new Vector3(-23, -1, -148),
+                new Vector3(-28, -1, -163),
+                new Vector3(-30, 0, -168),
+                parkExit.Position
+            },
+            new[]
+            {
+                parkEntrance.Position,
+                new Vector3(17, 0, -65),
+                new Vector3(-2, 0, -71),
+                new Vector3(-18, 0, -80),
+                new Vector3(-31, 0, -93),
+                new Vector3(-35, -1, -99),
+                new Vector3(-39, -1, -109),
+                new Vector3(-42, -1, -119),
+                new Vector3(-43, -.5f, -124),
+                new Vector3(-43, -1, -129),
+                new Vector3(-43, 0, -134),
+                new Vector3(-43, 0, -153),
+                new Vector3(-41, 0, -171),
+                parkExit.Position
+            }
+        };
 
         private static readonly Point[] route =
         {
@@ -72,17 +112,28 @@ namespace CRC3D3.FieldJump
             new Point(275, -.04f, 144),
             new Point(275, -.04f, 197, gate: true),
             new Point(275, -.04f, 236),
-            new Point(242, -.04f, 276, Surface.Viaduct),
-            new Point(209, 2, 297, Surface.Viaduct),
-            new Point(161, 5, 301, Surface.Viaduct),
-            new Point(125, 6.5f, 318, Surface.Viaduct, gate: true),
-            new Point(114, 7, 347, Surface.Viaduct),
-            new Point(126, 6, 375, Surface.Viaduct),
-            new Point(122, 4, 397, Surface.Viaduct),
-            new Point(101, 2, 414, Surface.Viaduct),
-            new Point(68, -.04f, 427),
-            new Point(0, -.04f, 452),
-            new Point(-68, -.04f, 427),
+            new Point(135, -.04f, 403),
+            new Point(93, -.04f, 419),
+            new Point(75, -.04f, 424, autoChevrons: false),
+            new Point(62, 0, 419, autoChevrons: false),
+            fountainEntrance,
+            new Point(21, 0, 304),
+            new Point(20, 0, 294),
+            new Point(22, 0, 279),
+            new Point(22, 0, 270),
+            new Point(20, 0, 261),
+            new Point(12, 0, 256),
+            new Point(0, 0, 252, gate: true),
+            new Point(-12, 0, 256),
+            new Point(-20, 0, 261),
+            new Point(-22, 0, 270),
+            new Point(-22, 0, 279),
+            new Point(-20, 0, 294),
+            new Point(-21, 0, 304),
+            new Point(-55, 0, 404),
+            new Point(-62, 0, 419, autoChevrons: false),
+            new Point(-75, -.04f, 424, autoChevrons: false),
+            new Point(-93, -.04f, 419),
             new Point(-135, -.04f, 403, gate: true),
             new Point(-245, -.04f, 271),
             new Point(-275, -.04f, 236),
@@ -106,34 +157,45 @@ namespace CRC3D3.FieldJump
             new Point(263, 23, -103, Surface.Viaduct),
             new Point(232, 23, -130, Surface.Viaduct),
             new Point(190, 22, -136, Surface.Viaduct),
-            new Point(160, 19, -148, Surface.Viaduct),
+            new Point(160, 20.5f, -148, Surface.Viaduct),
             new Point(147, 15, -179, Surface.Viaduct),
-            new Point(160, 12, -210, Surface.Viaduct),
-            new Point(190, 10, -223, Surface.Viaduct, gate: true),
-            new Point(221, 10, -210, Surface.Viaduct),
-            new Point(234, 11, -179, Surface.Viaduct),
-            new Point(229, 13, -145, Surface.Viaduct),
-            new Point(202, 15, -107, Surface.Viaduct, gate: true),
-            new Point(157, 17, -105, Surface.Viaduct),
-            new Point(117, 21, -123, Surface.Viaduct),
-            new Point(83, 22, -130, Surface.Viaduct),
-            new Point(-3, 22, -130, Surface.Viaduct),
-            new Point(-37, 22, -144, Surface.Viaduct),
-            new Point(-51, 22, -178, Surface.Viaduct, gate: true),
-            new Point(-37, 22, -212, Surface.Viaduct),
-            new Point(-3, 22, -226, Surface.Viaduct),
-            new Point(50, 18, -226, Surface.Viaduct),
-            new Point(110, 14, -226, Surface.Viaduct),
-            new Point(145, 14, -233, Surface.Viaduct),
-            new Point(178, 14, -246, Surface.Viaduct),
-            new Point(191, 14, -263, Surface.Viaduct, gate: true),
-            new Point(180, 14, -284, Surface.Viaduct),
-            new Point(135, -.04f, -338),
-            new Point(68, -.04f, -363, gate: true),
-            new Point(0, -.04f, -387),
-            new Point(-68, -.04f, -363),
-            new Point(-135, -.04f, -338, gate: true),
-            new Point(-171, -.04f, -295),
+            new Point(159, 12, -212, Surface.Viaduct),
+            new Point(190, 10, -227, Surface.Viaduct, gate: true),
+            new Point(224, 10, -213, Surface.Viaduct),
+            new Point(240, 11, -179, Surface.Viaduct),
+            new Point(238, 12, -139, Surface.Viaduct),
+            new Point(216, 13, -98, Surface.Viaduct, gate: true),
+            new Point(181, 12, -79, Surface.Viaduct),
+            new Point(143, 10, -68, Surface.Viaduct),
+            new Point(114, 7, -63.5f, Surface.Viaduct),
+            new Point(90, 3.4f, -62.8f, Surface.Viaduct),
+            new Point(65, -.04f, -63),
+            parkEntrance,
+            parkFork,
+            new Point(14, 0, -88, Surface.Park),
+            new Point(15.6f, .07f, -94, Surface.Park),
+            new Point(17, -1, -99, Surface.Park),
+            new Point(25, -1, -119, Surface.Park),
+            new Point(10, -1, -143, Surface.Park),
+            new Point(-7, -1, -166, Surface.Park),
+            new Point(-21, 0, -179, Surface.Park),
+            new Point(-38, 0, -188, Surface.Park),
+            parkExit,
+            new Point(-38, 0, -205, Surface.Viaduct),
+            new Point(-30, 5, -225, Surface.Viaduct),
+            new Point(-8, 11, -237, Surface.Viaduct),
+            new Point(30, 20, -241, Surface.Viaduct),
+            new Point(63, 28, -254, Surface.Viaduct),
+            new Point(83, 35, -279, Surface.Viaduct, gate: true),
+            new Point(87, 40, -311, Surface.Viaduct),
+            new Point(75, 43, -343, Surface.Viaduct),
+            new Point(45, 45, -367, Surface.Viaduct),
+            new Point(0, 44, -376, Surface.Viaduct, gate: true),
+            new Point(-46, 38, -370, Surface.Viaduct),
+            new Point(-88, 29, -351, Surface.Viaduct),
+            new Point(-130, 19, -323, Surface.Viaduct),
+            new Point(-171, 9, -295, Surface.Viaduct),
+            new Point(-201, -.04f, -260),
             new Point(-222, -.04f, -235),
             new Point(-275, -.04f, -171),
             new Point(-275, -.04f, -113, gate: true)
@@ -186,6 +248,8 @@ namespace CRC3D3.FieldJump
                     opponents.Add(new Opponent(this, maid, opponents.Count));
                 var path = Array.ConvertAll(route, p => p.Position);
                 models.RacingLine(path);
+                foreach (var branch in parkBranches)
+                    models.RacingLine(branch, skipFirst: true);
                 for (int i = 1; i < route.Length; i++)
                 {
                     var road = route[i].RoadToNext;
@@ -197,7 +261,7 @@ namespace CRC3D3.FieldJump
                     }
                     if (route[i].Gate)
                         models.StreetGate(path[i], GateDirection(i), HalfWidth(i), i == route.Length - 1);
-                    if (i + 1 < route.Length && Turn(i) > 15f)
+                    if (i + 1 < route.Length && route[i].AutoChevrons && route[i - 1].RoadToNext != Surface.Park && Turn(i) > 15f)
                         models.Chevrons(path[i - 1], path[i], path[i + 1], HalfWidth(i) + 3f, jump.Geometry);
                 }
                 models.EdgeChevrons(new Vector3(-165, 21, 60.5f), new Vector3(-138, 21, 46), jump.Geometry, left: true);
@@ -205,6 +269,18 @@ namespace CRC3D3.FieldJump
                 models.RoofWall();
                 models.EdgeChevrons(new Vector3(138.3f, 21, 45.9f), new Vector3(165.5f, 21, 60.7f), jump.Geometry, left: true);
                 models.EdgeChevrons(new Vector3(223, 23, 54), new Vector3(233, 23, 61.5f), jump.Geometry, left: true);
+                void FountainBend(Vector3 from, Vector3 to)
+                {
+                    models.EdgeChevrons(from, to, jump.Geometry, left: true);
+                    models.EdgeChevrons(new Vector3(-to.x, to.y, to.z), new Vector3(-from.x, from.y, from.z),
+                        jump.Geometry, left: true);
+                }
+                FountainBend(new Vector3(71, 1, 436), new Vector3(60, 1, 432));
+                FountainBend(new Vector3(60, 1, 432), new Vector3(54, 1, 427));
+                FountainBend(new Vector3(54, 1, 427), new Vector3(47, 1, 417));
+                models.EdgeChevrons(new Vector3(-10, 0, -60), new Vector3(-21, 0, -66), jump.Geometry, left: true);
+                models.EdgeChevrons(new Vector3(-34, 0, -79), new Vector3(-43, 0, -90), jump.Geometry, left: true);
+                models.EdgeChevrons(new Vector3(-50, 0, -155), new Vector3(-48, 0, -167), jump.Geometry, left: true);
                 models.HideLightsOnRoad();
                 foreach (var ramp in ramps)
                     models.JumpRamp(ramp.Lip, ramp.Forward, RampRun, RampHeight);
@@ -249,7 +325,9 @@ namespace CRC3D3.FieldJump
         }
 
         private static float HalfWidth(int i) =>
-            route[i].RoadToNext == Surface.Viaduct || route[i - 1].RoadToNext == Surface.Viaduct ? 8.4f : 5.3f;
+            route[i].Position == fountainEntrance.Position ||
+            route[i].RoadToNext == Surface.Park || route[i].RoadToNext == Surface.Viaduct ||
+            route[i - 1].RoadToNext == Surface.Viaduct ? 8.4f : 5.3f;
 
         private static Vector3 GateDirection(int i)
         {
@@ -346,7 +424,9 @@ namespace CRC3D3.FieldJump
                 float progress = Progress(current, last, target, out float distanceSquared);
                 int i = Mathf.Min((int)progress, target - 1);
                 float roadY = Mathf.Lerp(route[i].Position.y, route[i + 1].Position.y, progress - i);
-                bool outside = distanceSquared >= 24f * 24f || current.y <= roadY - 6f;
+                bool inPark = route[last].RoadToNext == Surface.Park &&
+                    current.x >= -94f && current.x <= 109f && current.z >= -205f && current.z <= -56f;
+                bool outside = (!inPark && distanceSquared >= 24f * 24f) || current.y <= roadY - 6f;
                 offCourseTime = outside ? offCourseTime + dt : 0f;
                 if (offCourseTime >= .8f)
                 {
@@ -553,6 +633,8 @@ namespace CRC3D3.FieldJump
                 float radius = Vector3.ProjectOnPlane(route[i + 1].Position - route[i - 1].Position, Vector3.up).magnitude /
                     (2f * Mathf.Sin(Turn(i) * Mathf.Deg2Rad));
                 float limit = pace * RideMotion.MinGripRate * Mathf.Deg2Rad * radius;
+                if (route[i].RoadToNext == Surface.Park)
+                    limit = Mathf.Min(limit, 20f);
                 float rise = Grade(i - 1);
                 if (rise > 0f && Grade(i) <= LaunchGrade)
                     limit = Mathf.Min(limit, RideMotion.MinLaunchSpeed * Mathf.Sqrt(1f + rise * rise) / rise);
