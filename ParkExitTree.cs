@@ -5,15 +5,14 @@ using Object = UnityEngine.Object;
 
 namespace CRC3D3.FieldJump
 {
-    // 公園の出口をふさぐ木だけを、まとめメッシュから一時的に外す。
-    internal sealed class RaceTree
+    internal sealed class ParkExitTree
     {
         internal static readonly Vector3 Center = new Vector3(-41.5f, 3f, -190.5f);
         private readonly FieldGeometry geometry;
         private readonly Mesh mesh;
         private readonly ushort[] original;
 
-        internal RaceTree(FieldGeometry geometry)
+        internal ParkExitTree(FieldGeometry geometry)
         {
             this.geometry = geometry;
             var renderer = Array.Find(Object.FindObjectsOfType<MeshRenderer>(), r => r.name == "crc_AmusementArea_AtC_001");

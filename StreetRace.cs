@@ -320,7 +320,6 @@ namespace CRC3D3.FieldJump
             Vector3.ProjectOnPlane(route[i].Position - route[i - 1].Position, Vector3.up),
             Vector3.ProjectOnPlane(route[i + 1].Position - route[i].Position, Vector3.up));
 
-        // 手すりのある高架は急カーブだけ、落下する屋上は緩いカーブにも看板を置く。
         private static float MinSignTurn(Surface road) => road switch
         {
             Surface.Viaduct => 35f,

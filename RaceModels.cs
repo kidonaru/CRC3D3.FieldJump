@@ -15,7 +15,7 @@ namespace CRC3D3.FieldJump
         private readonly List<Material> paints = new List<Material>();
         private readonly List<MeshRenderer> hiddenParts = new List<MeshRenderer>();
         private readonly List<Collider> hiddenTrunks = new List<Collider>();
-        private RaceTree tree;
+        private ParkExitTree tree;
         private readonly List<GameObject> suspendedCollisions = new List<GameObject>();
         private readonly List<GameObject> cameraBoxes = new List<GameObject>();
         private readonly List<(Vector3 Center, float HalfWidth)> roadSections = new List<(Vector3, float)>();
@@ -258,7 +258,7 @@ namespace CRC3D3.FieldJump
 
         internal void HideTrees(FieldGeometry geometry)
         {
-            tree = new RaceTree(geometry);
+            tree = new ParkExitTree(geometry);
             var plazaTrees = new[] { new Vector3(-10.6f, 3f, 249.2f), new Vector3(10.6f, 3f, 249.3f) };
             foreach (var part in Object.FindObjectsOfType<MeshRenderer>())
             {
@@ -268,7 +268,7 @@ namespace CRC3D3.FieldJump
                 hiddenParts.Add(part);
                 part.enabled = false;
             }
-            foreach (var center in new[] { RaceTree.Center, plazaTrees[0], plazaTrees[1] })
+            foreach (var center in new[] { ParkExitTree.Center, plazaTrees[0], plazaTrees[1] })
             foreach (var trunk in Physics.OverlapSphere(center, .5f, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore))
             {
                 trunk.enabled = false;
