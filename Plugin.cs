@@ -70,7 +70,7 @@ namespace CRC3D3.FieldJump
                 (RaceDifficulty[])System.Enum.GetValues(typeof(RaceDifficulty)),
                 d => $"{d} は{d.Level().Label}（最高速 {d.Level().Kmh} km/h）"));
             raceDifficulty = Config.Bind(StreetRace.RaceId, "Difficulty", RaceDifficulty.Normal,
-                $"キックボードグランプリの難易度。{levels}。自己ベストとゴーストは難易度ごとに保存する");
+                $"キックボード・レースの難易度。{levels}。自己ベストとゴーストは難易度ごとに保存する");
             if (!System.Enum.IsDefined(typeof(RaceDifficulty), raceDifficulty.Value))
                 raceDifficulty.Value = RaceDifficulty.Normal;
             foreach (var obsoleteKey in new[] { "TopSpeedKmh", "ReduceGripOnTurnIn" })

@@ -232,7 +232,7 @@ namespace CRC3D3.FieldJump
 
             private void DrawRace()
             {
-                view.DrawLabel("キックボードグランプリの難易度", -1, 22);
+                view.DrawLabel("キックボード・レースの難易度", -1, 22);
                 var player = PlayerMoveController.Instance;
                 if (player != null && player.TryGetComponent<Jump>(out var jump) && jump.Race != null)
                     view.DrawLabel($"難易度  {Difficulty.Level().Label}（レース中は変更できません）", -1, 22);

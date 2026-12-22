@@ -8,7 +8,7 @@ namespace CRC3D3.FieldJump
 {
     internal sealed partial class StreetRace : MonoBehaviour
     {
-        internal const string RaceId = "KickboardGrandPrix";
+        internal const string RaceId = "KickboardRace";
 
         private enum Phase { Countdown, Racing, Result }
 

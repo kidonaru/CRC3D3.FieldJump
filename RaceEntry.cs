@@ -12,7 +12,7 @@ namespace CRC3D3.FieldJump
     [HarmonyPatch(typeof(FastTravelManager))]
     internal sealed class RaceEntry : MonoBehaviour
     {
-        private const string Title = "キックボードグランプリ";
+        private const string Title = "キックボード・レース";
         private const float PromptSpeed = 5f;
         private static RaceEntry entry;
         private GameObject marker;
