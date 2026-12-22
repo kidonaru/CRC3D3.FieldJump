@@ -51,8 +51,9 @@ public static class ParkCheck
                 Result = "レースを開始できませんでした。";
                 yield break;
             }
-            var points = (System.Array)AccessTools.Field(race.GetType(), "route").GetValue(null);
-            var gate = AccessTools.Field(points.GetType().GetElementType(), "Gate");
+            var points = (System.Array)Traverse.Create(
+                AccessTools.Property(AccessTools.TypeByName("CRC3D3.FieldJump.Course"), "Current").GetValue(null)).Property("Route").GetValue();
+            var gate = AccessTools.Property(points.GetType().GetElementType(), "Gate");
             var gates = Enumerable.Range(0, points.Length).Where(i => (bool)gate.GetValue(points.GetValue(i))).ToArray();
             var entrance = new Vector3(36, 0, -64);
             const int entranceGate = 12;

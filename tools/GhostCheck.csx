@@ -93,12 +93,13 @@ public static class GhostCheck
         var originalDifficulty = difficulty.BoxedValue;
         var dt = UnityEngine.Time.captureDeltaTime;
         var raceType = AccessTools.TypeByName("CRC3D3.FieldJump.StreetRace");
-        var points = (System.Array)AccessTools.Field(raceType, "route").GetValue(null);
+        var points = (System.Array)Traverse.Create(
+            AccessTools.Property(AccessTools.TypeByName("CRC3D3.FieldJump.Course"), "Current").GetValue(null)).Property("Route").GetValue();
         path = new Vector3[points.Length];
         along = new float[points.Length];
         for (int i = 0; i < points.Length; i++)
         {
-            path[i] = Traverse.Create(points.GetValue(i)).Field<Vector3>("Position").Value;
+            path[i] = Traverse.Create(points.GetValue(i)).Property<Vector3>("At").Value;
             if (i > 0)
                 along[i] = along[i - 1] + Vector3.Distance(path[i - 1], path[i]);
         }

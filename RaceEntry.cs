@@ -18,6 +18,7 @@ namespace CRC3D3.FieldJump
         private GameObject marker;
         private FastTravelData destination;
         private bool promptVisible;
+        private Course shown;
         private StreetRace.CoursePreview preview;
         private readonly RaceKeyGuide keyGuide = new RaceKeyGuide();
 
@@ -28,9 +29,11 @@ namespace CRC3D3.FieldJump
                 (entry != null && entry.transform.parent == island.transform))
                 return;
 
+            Course.Reload();
+            if (Course.Current == null)
+                return;
             var point = new GameObject("FieldJump.RaceEntry");
             point.transform.SetParent(island.transform, false);
-            point.transform.position = StreetRace.StartPoint - Vector3.forward * 1.8f;
             entry = point.AddComponent<RaceEntry>();
         }
 
@@ -44,7 +47,7 @@ namespace CRC3D3.FieldJump
         private void Awake()
         {
             marker = GameResource.Instantiate<GameObject>("EventAreaObj", transform);
-            marker.transform.position = StreetRace.StartPoint;
+            ShowCourse();
             marker.GetComponent<EventAreaCircle>().ChangeEventAreaCircle(
                 CRC.Database.Field.FieldEvent.EventCircleIcontType.General, false);
 
@@ -57,9 +60,19 @@ namespace CRC3D3.FieldJump
             data.Field("mapIcon").SetValue(CreateMapIcon());
         }
 
+        private void ShowCourse()
+        {
+            shown = Course.Current;
+            transform.position = shown.StartPoint - Vector3.forward * 1.8f;
+            marker.transform.position = shown.StartPoint;
+            if (preview != null)
+                Destroy(preview.Map);
+            preview = null;
+        }
+
         internal static bool InRange(PlayerMoveController player) =>
             entry != null && entry.isActiveAndEnabled &&
-            (player.transform.position - StreetRace.StartPoint).sqrMagnitude <= 3f * 3f;
+            (player.transform.position - Course.Current.StartPoint).sqrMagnitude <= 3f * 3f;
 
         private void LateUpdate()
         {
@@ -75,6 +88,8 @@ namespace CRC3D3.FieldJump
                 (jump.Ride == null || Mathf.Abs(jump.Ride.SignedSpeed) < PromptSpeed);
             bool start = ready && player.IsStartEvent;
             SetPrompt(ready && !start);
+            if (shown != Course.Current)
+                ShowCourse();
             if (promptVisible)
             {
                 Plugin.SelectDifficulty();
@@ -93,7 +108,10 @@ namespace CRC3D3.FieldJump
                 return;
             promptVisible = show;
             if (show)
+            {
+                Course.Reload();
                 EventStartImage.AddCanStartEvent(marker.transform, Vector3.up * 2f, Title);
+            }
             else
             {
                 EventStartImage.RemoveCanStartEvent(marker.transform);
@@ -107,7 +125,7 @@ namespace CRC3D3.FieldJump
         {
             if (entry == null || !entry.promptVisible)
                 return;
-            entry.preview ??= new StreetRace.CoursePreview();
+            entry.preview ??= new StreetRace.CoursePreview(entry.shown);
             entry.preview.Draw();
         }
 

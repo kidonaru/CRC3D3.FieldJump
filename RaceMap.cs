@@ -1,4 +1,5 @@
 using UnityEngine;
+using static CRC3D3.FieldJump.Course;
 
 namespace CRC3D3.FieldJump
 {
@@ -28,7 +29,7 @@ namespace CRC3D3.FieldJump
             }
             if (mappedGate != target)
             {
-                TraceRoute(map, mapPixels, last, target);
+                TraceRoute(course, map, mapPixels, last, target);
                 mappedGate = target;
             }
 
@@ -92,8 +93,9 @@ namespace CRC3D3.FieldJump
         private static Texture2D CreateMap() =>
             new Texture2D(MapWidth * Density, MapHeight * Density, TextureFormat.RGBA32, true);
 
-        private static void TraceRoute(Texture2D map, Color32[] pixels, int last, int target)
+        private static void TraceRoute(Course course, Texture2D map, Color32[] pixels, int last, int target)
         {
+            var route = course.Route;
             bool overview = target == 0;
             int width = map.width;
             int height = map.height;
@@ -133,16 +135,16 @@ namespace CRC3D3.FieldJump
             for (int pass = 0; pass < 2; pass++)
             for (int i = 1; i < route.Length; i++)
             {
-                if ((route[i - 1].RoadToNext == Surface.Viaduct) != (layer == 1))
+                if ((route[i - 1].Road == Surface.Viaduct) != (layer == 1))
                     continue;
-                var a = MapPoint(route[i - 1].Position);
-                var b = MapPoint(route[i].Position);
+                var a = MapPoint(route[i - 1].At);
+                var b = MapPoint(route[i].At);
                 const float border = 4f;
                 if (layer == 1 && pass == 0)
                 {
-                    if (i == 1 || route[i - 2].RoadToNext != Surface.Viaduct)
+                    if (i == 1 || route[i - 2].Road != Surface.Viaduct)
                         a = Vector2.MoveTowards(a, b, border);
-                    if (route[i].RoadToNext != Surface.Viaduct)
+                    if (route[i].Road != Surface.Viaduct)
                         b = Vector2.MoveTowards(b, a, border);
                 }
                 bool active = i > last && i <= target;
@@ -150,8 +152,8 @@ namespace CRC3D3.FieldJump
                 float radius = pass == 0 ? border : active ? 2.3f : 1.6f;
                 Color color = pass == 0 ? Navy : road;
                 Stroke(a, b, radius, color);
-                foreach (var branch in parkBranches)
-                    if (route[i - 1].Position == branch[0])
+                foreach (var branch in course.Park.Branches)
+                    if (route[i - 1].At == branch[0])
                         for (int j = 1; j < branch.Length; j++)
                             Stroke(MapPoint(branch[j - 1]), MapPoint(branch[j]), radius, color);
             }
@@ -159,7 +161,7 @@ namespace CRC3D3.FieldJump
             {
                 if (!route[i].Gate)
                     continue;
-                var p = MapPoint(route[i].Position);
+                var p = MapPoint(route[i].At);
                 bool active = overview ? i == route.Length - 1 : i == target;
                 Stroke(p, p, active ? 8f : 4.2f, Navy);
                 Stroke(p, p, active ? 6.5f : 2.8f, active ? Lime : i < target ? Mint : Color.white);
@@ -168,7 +170,7 @@ namespace CRC3D3.FieldJump
             }
             if (overview)
             {
-                var start = MapPoint(StartPoint);
+                var start = MapPoint(course.StartPoint);
                 var tip = start + new Vector2(0, 19);
                 Stroke(tip, tip + new Vector2(-4, -5), 1.5f, Lime);
                 Stroke(tip, tip + new Vector2(4, -5), 1.5f, Lime);
@@ -180,6 +182,7 @@ namespace CRC3D3.FieldJump
         internal sealed class CoursePreview
         {
             internal readonly Texture2D Map = CreateMap();
+            private readonly Vector2 start;
             private readonly string length;
             private readonly GUIStyle label = new GUIStyle(GUI.skin.label)
             {
@@ -188,12 +191,14 @@ namespace CRC3D3.FieldJump
             private float topSpeed;
             private BepInEx.Configuration.ConfigEntry<int> best;
 
-            internal CoursePreview()
+            internal CoursePreview(Course course)
             {
-                TraceRoute(Map, new Color32[Map.width * Map.height], 0, 0);
+                start = MapPoint(course.StartPoint) * 2f;
+                TraceRoute(course, Map, new Color32[Map.width * Map.height], 0, 0);
                 float meters = 0f;
+                var route = course.Route;
                 for (int i = 1; i < route.Length; i++)
-                    meters += Vector3.Distance(route[i - 1].Position, route[i].Position);
+                    meters += Vector3.Distance(route[i - 1].At, route[i].At);
                 length = $"{meters / 1000f:F2} km";
             }
 
@@ -231,7 +236,6 @@ namespace CRC3D3.FieldJump
                 Caption(Area(18, 4, 180, 48), "コース全体図", 21, Color.white, TextAnchor.MiddleLeft);
                 Caption(Area(width - 140, 4, 122, 48), length, 20, Blue, TextAnchor.MiddleRight);
                 GUI.DrawTexture(Area(0, 52, width, height), Map);
-                var start = MapPoint(StartPoint) * 2f;
                 Caption(Area(start.x - 115, 52 + start.y - 13, 96, 26), "START", 16, Lime, TextAnchor.MiddleRight);
 
                 float row = height + 52;

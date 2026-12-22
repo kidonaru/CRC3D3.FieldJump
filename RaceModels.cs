@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
@@ -258,19 +257,18 @@ namespace CRC3D3.FieldJump
             }
         }
 
-        internal void HideTrees(FieldGeometry geometry)
+        internal void HideTrees(Vector3[] centers, FieldGeometry geometry)
         {
-            parkTrees = new ParkTrees(geometry);
-            var plazaTrees = new[] { new Vector3(-10.6f, 3f, 249.2f), new Vector3(10.6f, 3f, 249.3f) };
+            parkTrees = new ParkTrees(centers, geometry);
             foreach (var part in Object.FindObjectsOfType<MeshRenderer>())
             {
                 if (!part.enabled || !part.name.StartsWith("crc_TreeC_", StringComparison.Ordinal) ||
-                    !Array.Exists(plazaTrees, part.bounds.Contains))
+                    !Array.Exists(centers, part.bounds.Contains))
                     continue;
                 hiddenParts.Add(part);
                 part.enabled = false;
             }
-            foreach (var center in ParkTrees.Centers.Concat(plazaTrees))
+            foreach (var center in centers)
             foreach (var trunk in Physics.OverlapSphere(center, .5f, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore))
             {
                 trunk.enabled = false;
@@ -341,23 +339,18 @@ namespace CRC3D3.FieldJump
             EdgeChevrons(center - half, center + half, geometry, left: Vector3.Cross(incoming, outgoing).y < 0f);
         }
 
-        internal void RoofWall()
+        internal void RoofWall(Vector3[] points)
         {
-            var points = new[]
-            {
-                new Vector2(-139.02f, 42.05f), new Vector2(-63.2f, 42.05f),
-                new Vector2(-62, 42.29f), new Vector2(-60.97f, 42.97f),
-                new Vector2(-60.29f, 44), new Vector2(-60.05f, 45.2f), new Vector2(-60.05f, 46.1f)
-            };
+            const float height = 4.5f;
             for (int i = 1; i < points.Length; i++)
             {
                 var center = (points[i - 1] + points[i]) * .5f;
                 var edge = points[i] - points[i - 1];
                 var wall = new GameObject("RoofWall") { layer = LayerMask.NameToLayer("BackGround") };
                 wall.transform.SetParent(root.transform, false);
-                wall.transform.position = new Vector3(center.x, 22.25f, center.y);
-                wall.transform.rotation = Quaternion.LookRotation(new Vector3(edge.x, 0, edge.y));
-                wall.AddComponent<BoxCollider>().size = new Vector3(.3f, 4.5f, edge.magnitude + .06f);
+                wall.transform.position = center + Vector3.up * (height * .5f);
+                wall.transform.rotation = Quaternion.LookRotation(edge);
+                wall.AddComponent<BoxCollider>().size = new Vector3(.3f, height, edge.magnitude + .06f);
             }
         }
 

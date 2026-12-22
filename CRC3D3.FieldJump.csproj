@@ -17,6 +17,7 @@
     <Compile Include="MTEUtils/IGUIWindow.cs;MTEUtils/IScreenScalableWindow.cs;MTEUtils/ITabVisibleWindow.cs;MTEUtils/KeyBind.cs;MTEUtils/ManagerRegistry.cs" />
     <Compile Include="MTEUtils/NaturalStringComparer.cs;MTEUtils/ResizeCursor.cs;MTEUtils/TabBarDrawer.cs;MTEUtils/TabBarLayout.cs;MTEUtils/TexturePickerWindow.cs" />
     <Compile Include="MTEUtils/TooltipDrawer.cs;MTEUtils/TransformCache.cs;MTEUtils/UIScaleSliderRow.cs;MTEUtils/WindowManagerBase.cs;MTEUtils/WindowResizeController.cs" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" GeneratePathProperty="true" />
     <EmbeddedResource Include="Scooter.mesh.gz" LogicalName="Scooter.mesh.gz" />
     <EmbeddedResource Include="Sounds\*.pcm" LogicalName="%(Filename)%(Extension)" />
     <Reference Include="$(ManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false" />
@@ -28,6 +29,11 @@
     <Reference Include="$(ManagedDir)\Assembly-CSharp.dll;$(ManagedDir)\MagicaClothV2.dll;$(ManagedDir)\UnityEngine.dll;$(ManagedDir)\UnityEngine.CoreModule.dll;$(ManagedDir)\UnityEngine.PhysicsModule.dll;$(ManagedDir)\UnityEngine.InputLegacyModule.dll" Private="false" />
   </ItemGroup>
   <Target Name="Deploy" AfterTargets="Build" Condition="'$(Deploy)' == 'true'">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployDir)" />
+    <PropertyGroup>
+      <CourseFile>$(MSBuildProjectDirectory)\KickboardRace.yaml</CourseFile>
+      <DeployedCourseFile>$(DeployDir)\KickboardRace.yaml</DeployedCourseFile>
+    </PropertyGroup>
+    <Error Condition="Exists('$(DeployedCourseFile)') And $([System.IO.File]::GetLastWriteTime('$(DeployedCourseFile)').Ticks) &gt; $([System.IO.File]::GetLastWriteTime('$(CourseFile)').Ticks)" Text="配備先のコースがリポジトリより新しいため、配備を中止しました。調整した内容をリポジトリの KickboardRace.yaml に取り込むか、配備先のファイルを削除してください: $(DeployedCourseFile)" />
+    <Copy SourceFiles="$(TargetPath);$(CourseFile);$(PkgYamlDotNet)\lib\netstandard2.1\YamlDotNet.dll" DestinationFolder="$(DeployDir)" />
   </Target>
 </Project>

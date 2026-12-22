@@ -21,6 +21,7 @@ namespace CRC3D3.FieldJump
         private static ConfigEntry<RaceDifficulty> raceDifficulty;
         private static ConfigEntry<bool> hideMobs;
         private static ConfigFile records;
+        internal static BepInEx.Logging.ManualLogSource Log { get; private set; }
         private static ConfigEntry<float> height;
         private static ConfigEntry<bool> adjustFollow;
         private static ConfigEntry<float> warpDistance;
@@ -38,7 +39,7 @@ namespace CRC3D3.FieldJump
         internal static bool HideMobs => hideMobs.Value;
 
         private static string CourseKey =>
-            "Fountain16_" + Difficulty.Level().Kmh.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Course.Current.Id + "_" + Difficulty.Level().Kmh.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         internal static ConfigEntry<int> PersonalBestTimeMs() => records.Bind(StreetRace.RaceId,
             $"BestTimeMs_{CourseKey}Kmh", 0, "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
@@ -57,6 +58,7 @@ namespace CRC3D3.FieldJump
 
         private void Awake()
         {
+            Log = Logger;
             records = new ConfigFile(System.IO.Path.Combine(Paths.ConfigPath, "CRC3D3.FieldJump.records.cfg"), false);
             jumpKey = Config.Bind("Input", "Jump", KeyCode.Space, "フィールドでジャンプするキー");
             rideKey = Config.Bind("Input", "Ride", KeyCode.B, "フィールドで電動キックボードに乗り降りするキー");

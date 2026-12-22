@@ -84,13 +84,13 @@ namespace CRC3D3.FieldJump
 
         private void Running()
         {
-            var point = route[target].Position;
+            var point = course.Route[target].At;
             var delta = point - transform.position;
             var view = player.Camera.transform.forward;
             float angle = Vector3.SignedAngle(Vector3.ProjectOnPlane(view, Vector3.up),
                 Vector3.ProjectOnPlane(delta, Vector3.up), Vector3.up);
             int rank = 1;
-            float progress = Progress(transform.position, last, target, out _);
+            float progress = course.Progress(transform.position, last, target, out _);
             foreach (var opponent in opponents)
                 if (opponent.Finish > 0f || opponent.Gate > target ||
                     (opponent.Gate == target && opponent.ProgressIndex > progress))
@@ -102,9 +102,9 @@ namespace CRC3D3.FieldJump
             Text(-243, 22, 53, 60, rank.ToString(), 38, Navy);
             Text(-196, 30, 39, 45, $"/ {opponents.Count + 1}", 19, Navy);
 
-            bool finish = target == route.Length - 1;
+            bool finish = target == course.Route.Length - 1;
             Text(-145, 26, 86, 21, finish ? "ゴール" : "ゲート", 12, Ice);
-            Text(-145, 44, 86, 32, $"{passed:00}/{gateCount}", 19, Color.white);
+            Text(-145, 44, 86, 32, $"{passed:00}/{course.GateCount}", 19, Color.white);
             var arrow = Box(-51, 38, 31, 31);
             var matrix = GUI.matrix;
             GUIUtility.RotateAroundPivot(angle, arrow.center);
@@ -114,8 +114,8 @@ namespace CRC3D3.FieldJump
 
             Text(78, 26, 160, 21, "タイム", 12, Ice);
             Text(78, 44, 160, 32, Clock(Mathf.RoundToInt(elapsed * 1000)), 23, Color.white);
-            float width = 495f / gateCount;
-            for (int i = 0; i < gateCount; i++)
+            float width = 495f / course.GateCount;
+            for (int i = 0; i < course.GateCount; i++)
                 Panel(-252 + width * i, 86, width - 3, 5, i < passed ? Mint : i == passed ? Lime : Navy);
 
             if (elapsed < recoveredUntil)

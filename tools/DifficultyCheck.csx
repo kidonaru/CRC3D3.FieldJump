@@ -218,15 +218,16 @@ public static class DifficultyCheck
         }
         difficulty = Traverse.Create(plugin).Field("raceDifficulty").GetValue<ConfigEntryBase>();
         var records = Traverse.Create(plugin).Field("records").GetValue<ConfigFile>();
-        var raceType = AccessTools.TypeByName("CRC3D3.FieldJump.StreetRace");
+        var course = Traverse.Create(
+            AccessTools.Property(AccessTools.TypeByName("CRC3D3.FieldJump.Course"), "Current").GetValue(null));
         var entry = Traverse.Create(AccessTools.Field(AccessTools.TypeByName("CRC3D3.FieldJump.RaceEntry"), "entry").GetValue(null));
-        var start = (Vector3)AccessTools.Property(raceType, "StartPoint").GetValue(null);
-        var points = (System.Array)AccessTools.Field(raceType, "route").GetValue(null);
+        var start = course.Property<Vector3>("StartPoint").Value;
+        var points = (System.Array)course.Property("Route").GetValue();
         path = new Vector3[points.Length];
         along = new float[points.Length];
         for (int i = 0; i < points.Length; i++)
         {
-            path[i] = Traverse.Create(points.GetValue(i)).Field<Vector3>("Position").Value;
+            path[i] = Traverse.Create(points.GetValue(i)).Property<Vector3>("At").Value;
             if (i > 0)
                 along[i] = along[i - 1] + Vector3.Distance(path[i - 1], path[i]);
         }
