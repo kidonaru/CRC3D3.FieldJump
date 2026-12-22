@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
@@ -15,7 +16,7 @@ namespace CRC3D3.FieldJump
         private readonly List<Material> paints = new List<Material>();
         private readonly List<MeshRenderer> hiddenParts = new List<MeshRenderer>();
         private readonly List<Collider> hiddenTrunks = new List<Collider>();
-        private ParkExitTree tree;
+        private ParkTrees parkTrees;
         private readonly List<GameObject> suspendedCollisions = new List<GameObject>();
         private readonly List<GameObject> cameraBoxes = new List<GameObject>();
         private readonly List<(Vector3 Center, float HalfWidth)> roadSections = new List<(Vector3, float)>();
@@ -155,11 +156,11 @@ namespace CRC3D3.FieldJump
             Vector3 Tangent(int i) => (Span(Mathf.Max(0, i - 1)).normalized +
                 Span(Mathf.Min(i, last - 1)).normalized).normalized;
 
-            Vector3[] Section(Vector3 center, Vector3 forward, float height, float width)
+            Vector3[] Section(Vector3 center, Vector3 forward, float height, float left, float right)
             {
-                var right = Vector3.Cross(Vector3.up, forward).normalized;
-                Vector3 Point(float x, float y) => center + right * x + Vector3.up * y;
-                roadSections.Add((path[0] + center, elevated ? width + .3f : AsphaltHalfWidth));
+                var side = Vector3.Cross(Vector3.up, forward).normalized;
+                Vector3 Point(float x, float y) => center + side * x + Vector3.up * y;
+                roadSections.Add((path[0] + center, elevated ? Mathf.Max(left, right) + .3f : AsphaltHalfWidth));
                 if (!elevated)
                 {
                     return new[]
@@ -170,20 +171,20 @@ namespace CRC3D3.FieldJump
                 }
                 return new[]
                 {
-                    Point(-width - .3f, -.36f), Point(-width - .3f, height), Point(-width, height),
-                    Point(-width, 0), Point(-width + .3f, 0), Point(width - .3f, 0), Point(width, 0),
-                    Point(width, height), Point(width + .3f, height), Point(width + .3f, -.36f)
+                    Point(-left - .3f, -.36f), Point(-left - .3f, height), Point(-left, height),
+                    Point(-left, 0), Point(-left + .3f, 0), Point(right - .3f, 0), Point(right, 0),
+                    Point(right, height), Point(right + .3f, height), Point(right + .3f, -.36f)
                 };
             }
 
-            float Width(int span, float t)
+            float Width(int span, float t, bool left)
             {
                 if (fromRoof && span == 0)
-                    return Mathf.SmoothStep(toRoof ? 5.4f : 8f, 10f, t);
+                    return Mathf.SmoothStep(!toRoof ? 8f : left ? 10f : 5.4f, 10f, t);
                 return toRoof && span == last - 1 ? Mathf.SmoothStep(5.4f, 10f, 1f - t) : 10f;
             }
 
-            var previous = Section(Vector3.zero, Tangent(0), 0, Width(0, 0f));
+            var previous = Section(Vector3.zero, Tangent(0), 0, Width(0, 0f, true), Width(0, 0f, false));
             if (elevated)
                 deck.Quad(steel, previous[0], previous[1], previous[8], previous[9]);
             int step = 0;
@@ -206,7 +207,8 @@ namespace CRC3D3.FieldJump
                     var forward = span * (6f * t * u) + start * (u * (1f - 3f * t))
                         + end * (t * (3f * t - 2f));
                     float fade = Mathf.Min(i == 0 ? t : 1f, i + 1 == last ? u : 1f);
-                    var current = Section(center, forward, Mathf.SmoothStep(0, .8f, fade * 2f), Width(i, t));
+                    var current = Section(center, forward, Mathf.SmoothStep(0, .8f, fade * 2f),
+                        Width(i, t, true), Width(i, t, false));
                     int phase = ++step % 8;
                     if (elevated)
                         colors[2] = colors[6] = phase == 0 ? cyan : phase == 7 ? edge : white;
@@ -258,7 +260,7 @@ namespace CRC3D3.FieldJump
 
         internal void HideTrees(FieldGeometry geometry)
         {
-            tree = new ParkExitTree(geometry);
+            parkTrees = new ParkTrees(geometry);
             var plazaTrees = new[] { new Vector3(-10.6f, 3f, 249.2f), new Vector3(10.6f, 3f, 249.3f) };
             foreach (var part in Object.FindObjectsOfType<MeshRenderer>())
             {
@@ -268,7 +270,7 @@ namespace CRC3D3.FieldJump
                 hiddenParts.Add(part);
                 part.enabled = false;
             }
-            foreach (var center in new[] { ParkExitTree.Center, plazaTrees[0], plazaTrees[1] })
+            foreach (var center in ParkTrees.Centers.Concat(plazaTrees))
             foreach (var trunk in Physics.OverlapSphere(center, .5f, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore))
             {
                 trunk.enabled = false;
@@ -649,7 +651,7 @@ namespace CRC3D3.FieldJump
             foreach (var trunk in hiddenTrunks)
                 if (trunk != null)
                     trunk.enabled = true;
-            tree?.Restore();
+            parkTrees?.Restore();
             if (root != null)
             {
                 root.SetActive(false);

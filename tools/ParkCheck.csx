@@ -56,7 +56,7 @@ public static class ParkCheck
             var gates = Enumerable.Range(0, points.Length).Where(i => (bool)gate.GetValue(points.GetValue(i))).ToArray();
             var entrance = new Vector3(36, 0, -64);
             const int entranceGate = 12;
-            var exit = new Vector3(-38, 0, -198);
+            var exit = new Vector3(-39, 0, -198);
             System.Action<Vector3, Vector3> startAt = (point, direction) =>
             {
                 state.Field("last").SetValue(gates[entranceGate - 1]);
@@ -118,18 +118,18 @@ public static class ParkCheck
                 {
                     path.Add(new Vector3(-8, 0, -63));
                     path.Add(new Vector3(-30, 0, -70.3f));
-                    path.Add(new Vector3(-50, 0, -83));
-                    path.Add(new Vector3(-67, 0, -91));
-                    path.Add(new Vector3(-76, 0, -101));
-                    path.Add(new Vector3(-79.5f, 0, -116));
-                    path.Add(new Vector3(-78, 0, -126));
-                    path.Add(new Vector3(-73, 0, -134.5f));
-                    path.Add(new Vector3(-67, 0, -141.5f));
-                    path.Add(new Vector3(-60.7f, 0, -149));
-                    path.Add(new Vector3(-53.5f, 0, -157));
-                    path.Add(new Vector3(-47.5f, 0, -166.5f));
-                    path.Add(new Vector3(-43.8f, 0, -175));
-                    path.Add(new Vector3(-41.5f, 0, -184));
+                    path.Add(new Vector3(-49.7f, 0, -82.9f));
+                    path.Add(new Vector3(-69.4f, 0, -95.4f));
+                    path.Add(new Vector3(-75.9f, 0, -102.1f));
+                    path.Add(new Vector3(-79.7f, 0, -110.6f));
+                    path.Add(new Vector3(-80.3f, 0, -119.8f));
+                    path.Add(new Vector3(-77.7f, 0, -128.7f));
+                    path.Add(new Vector3(-72.2f, 0, -136.2f));
+                    path.Add(new Vector3(-65.1f, 0, -142.2f));
+                    path.Add(new Vector3(-50.8f, 0, -154.3f));
+                    path.Add(new Vector3(-45.1f, 0, -161.7f));
+                    path.Add(new Vector3(-41.3f, 0, -170.2f));
+                    path.Add(new Vector3(-39.6f, 0, -179.4f));
                 }
                 path.Add(line == "外回り" ? new Vector3(-43, 0, -198) : exit);
                 path.Add(new Vector3(-38, 0, -205));

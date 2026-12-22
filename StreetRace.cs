@@ -43,7 +43,7 @@ namespace CRC3D3.FieldJump
         }
 
         private static readonly Point parkEntrance = new Point(36, 0, -64, Surface.Park, gate: true);
-        private static readonly Point parkExit = new Point(-38, 0, -198, Surface.Park, gate: true);
+        private static readonly Point parkExit = new Point(-39, 0, -198, gate: true);
         private static readonly Vector3[][] parkBranches =
         {
             new[]
@@ -76,6 +76,21 @@ namespace CRC3D3.FieldJump
                 new Vector3(-43, 0, -153),
                 new Vector3(-41, 0, -171),
                 parkExit.Position
+            }
+        };
+
+        private static readonly Vector3[][] parkSigns =
+        {
+            new[]
+            {
+                new Vector3(-76, 0, -89.8f), new Vector3(-81.1f, 0, -94.9f), new Vector3(-85.1f, 0, -101), new Vector3(-87.7f, 0, -107.7f),
+                new Vector3(-89.2f, 0, -114.8f), new Vector3(-89.6f, 0, -122), new Vector3(-89.1f, 0, -128.5f)
+            },
+            new[]
+            {
+                new Vector3(-79.1f, 0, -158.4f), new Vector3(-72.5f, 0, -161.5f), new Vector3(-66.9f, 0, -166.1f), new Vector3(-62.4f, 0, -171.9f),
+                new Vector3(-58.7f, 0, -178.2f), new Vector3(-55.5f, 0, -184.8f), new Vector3(-52.5f, 0, -191.4f), new Vector3(-49.1f, 0, -197.9f),
+                new Vector3(-45.1f, 0, -204)
             }
         };
 
@@ -173,18 +188,18 @@ namespace CRC3D3.FieldJump
             new Point(17, 0, -61.5f, Surface.Park),
             new Point(-8, 0, -63, Surface.Park),
             new Point(-30, 0, -70.3f, Surface.Park),
-            new Point(-50, 0, -83, Surface.Park),
-            new Point(-67, 0, -91, Surface.Park),
-            new Point(-76, 0, -101, Surface.Park),
-            new Point(-79.5f, 0, -116, Surface.Park),
-            new Point(-78, 0, -126, Surface.Park),
-            new Point(-73, 0, -134.5f, Surface.Park),
-            new Point(-67, 0, -141.5f, Surface.Park),
-            new Point(-60.7f, 0, -149, Surface.Park),
-            new Point(-53.5f, 0, -157, Surface.Park),
-            new Point(-47.5f, 0, -166.5f, Surface.Park),
-            new Point(-43.8f, 0, -175, Surface.Park),
-            new Point(-41.5f, 0, -184, Surface.Park),
+            new Point(-49.7f, 0, -82.9f, Surface.Park),
+            new Point(-69.4f, 0, -95.4f, Surface.Park),
+            new Point(-75.9f, 0, -102.1f, Surface.Park),
+            new Point(-79.7f, 0, -110.6f, Surface.Park),
+            new Point(-80.3f, 0, -119.8f, Surface.Park),
+            new Point(-77.7f, 0, -128.7f, Surface.Park),
+            new Point(-72.2f, 0, -136.2f, Surface.Park),
+            new Point(-65.1f, 0, -142.2f, Surface.Park),
+            new Point(-50.8f, 0, -154.3f, Surface.Park),
+            new Point(-45.1f, 0, -161.7f, Surface.Park),
+            new Point(-41.3f, 0, -170.2f, Surface.Park),
+            new Point(-39.6f, 0, -179.4f, Surface.Park),
             parkExit,
             new Point(-38, 0, -205, Surface.Viaduct),
             new Point(-30, 5, -225, Surface.Viaduct),
@@ -273,6 +288,7 @@ namespace CRC3D3.FieldJump
                 models.EdgeChevrons(new Vector3(-149, 21, 74.6f), new Vector3(-121, 21, 59.3f), jump.Geometry, left: false);
                 models.RoofWall();
                 models.EdgeChevrons(new Vector3(138.3f, 21, 45.9f), new Vector3(165.5f, 21, 60.7f), jump.Geometry, left: true);
+                models.EdgeChevrons(new Vector3(284.7f, 0, 142), new Vector3(284.7f, 0, 172), jump.Geometry, left: true);
                 void FountainBend(Vector3 from, Vector3 to)
                 {
                     models.EdgeChevrons(from, to, jump.Geometry, left: true);
@@ -287,13 +303,9 @@ namespace CRC3D3.FieldJump
                 for (float angle = 112.5f; angle < 247.5f; angle += 15f)
                     models.EdgeChevrons(PlazaRim(angle), PlazaRim(angle + 15f), jump.Geometry, left: false);
                 models.EdgeChevrons(new Vector3(-19, 0, -58), new Vector3(-30, 0, -64), jump.Geometry, left: true);
-                models.EdgeChevrons(new Vector3(-75, 0, -86), new Vector3(-84, 0, -97), jump.Geometry, left: true);
-                models.EdgeChevrons(new Vector3(-82, 0, -134), new Vector3(-72, 0, -143), jump.Geometry, left: true);
-                models.EdgeChevrons(new Vector3(-85, 0, -104), new Vector3(-86.7f, 0, -115.5f), jump.Geometry, left: true);
-                models.EdgeChevrons(new Vector3(-86.7f, 0, -115.5f), new Vector3(-85, 0, -127), jump.Geometry, left: true);
-                models.EdgeChevrons(new Vector3(-74, 0, -161), new Vector3(-64, 0, -174.5f), jump.Geometry, left: true);
-                models.EdgeChevrons(new Vector3(-64, 0, -174.5f), new Vector3(-54.7f, 0, -185.3f), jump.Geometry, left: true);
-                models.EdgeChevrons(new Vector3(-54.7f, 0, -185.3f), new Vector3(-49, 0, -199.4f), jump.Geometry, left: true);
+                foreach (var signs in parkSigns)
+                    for (int i = 1; i < signs.Length; i++)
+                        models.EdgeChevrons(signs[i - 1], signs[i], jump.Geometry, left: true);
                 models.HideLightsOnRoad();
                 models.HideTrees(jump.Geometry);
                 foreach (var ramp in ramps)
