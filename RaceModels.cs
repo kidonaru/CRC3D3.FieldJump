@@ -302,21 +302,15 @@ namespace CRC3D3.FieldJump
             const float half = 4f;
             var right = Vector3.Cross(Vector3.up, forward);
             Vector3 Vertex(float x, float z) =>
-                right * x + forward * z + Vector3.up * (height * (1f - Mathf.Abs(z) / run));
+                right * x + forward * z + Vector3.up * (height * (1f + z / run));
 
             var ramp = new Model();
-            foreach (int sign in new[] { -1, 1 })
-            {
-                float a = sign < 0 ? -run : 0f;
-                float b = sign < 0 ? 0f : run;
-                ramp.Quad(road, Vertex(-half, a), Vertex(-half, b), Vertex(half, b), Vertex(half, a));
-                float edge = sign * half;
-                var bottom = right * edge;
-                var front = Vertex(edge, -run);
-                var back = Vertex(edge, run);
-                var peak = Vertex(edge, 0);
-                ramp.Quad(steel, front, peak, back, bottom);
-            }
+            Vector3 leftPeak = Vertex(-half, 0), rightPeak = Vertex(half, 0);
+            Vector3 leftFoot = right * -half, rightFoot = right * half;
+            ramp.Quad(road, Vertex(-half, -run), leftPeak, rightPeak, Vertex(half, -run));
+            ramp.Quad(steel, Vertex(-half, -run), leftFoot, leftFoot, leftPeak);
+            ramp.Quad(steel, Vertex(half, -run), rightPeak, rightFoot, rightFoot);
+            ramp.Quad(steel, leftPeak, leftFoot, rightFoot, rightPeak);
             PlaceRoad("JumpRamp", ramp, lip);
 
             var paint = new Model();
@@ -325,7 +319,6 @@ namespace CRC3D3.FieldJump
             {
                 float outer = sign * half, inner = sign * (half - .35f);
                 paint.Quad(orange, Stripe(outer, -run), Stripe(inner, -run), Stripe(inner, 0), Stripe(outer, 0));
-                paint.Quad(white, Stripe(outer, 0), Stripe(inner, 0), Stripe(inner, run), Stripe(outer, run));
                 for (int i = 0; i < 3; i++)
                 {
                     float tip = -1f - i * 3.4f;

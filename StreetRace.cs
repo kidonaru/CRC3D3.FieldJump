@@ -93,7 +93,7 @@ namespace CRC3D3.FieldJump
                 models.HideLightsOnRoad();
                 models.HideTrees(course.HiddenTrees, jump.Geometry);
                 foreach (var ramp in course.Ramps)
-                    models.JumpRamp(ramp.Lip, ramp.Direction, RampRun, RampHeight);
+                    models.JumpRamp(ramp.Lip, ramp.Direction, RampRun, ramp.Height);
 
                 NextGate();
                 Place();
@@ -488,8 +488,9 @@ namespace CRC3D3.FieldJump
                     if (Mathf.Abs(surface - ramp.Lip.y) > 1f ||
                         Mathf.Abs(Vector3.Dot(offset, Vector3.Cross(Vector3.up, ramp.Direction))) > 4f)
                         continue;
-                    float distance = Mathf.Abs(Vector3.Dot(offset, ramp.Direction));
-                    surface += RampHeight * Mathf.Clamp01(1f - distance / RampRun);
+                    float along = Vector3.Dot(offset, ramp.Direction);
+                    if (along <= 0f)
+                        surface += ramp.Height * Mathf.Clamp01(1f + along / RampRun);
                 }
 
                 float grade = (surface - ground) / Mathf.Max(.001f, Motion.Speed * dt);

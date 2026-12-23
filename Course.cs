@@ -13,7 +13,6 @@ namespace CRC3D3.FieldJump
     internal sealed class Course
     {
         internal const float RampRun = 12f;
-        internal const float RampHeight = 2.1f;
         internal const float RampSpeed = 50f;
         internal const float LaunchGrade = .001f;
         private const float OffCourseDistance = 36f;
@@ -36,6 +35,7 @@ namespace CRC3D3.FieldJump
             private Vector3 direction;
             public Vector3 Lip { get; private set; }
             public Vector3 Direction { get => direction; private set => direction = value.normalized; }
+            public float Height { get; private set; } = 2.1f;
         }
 
         internal sealed class Sign
