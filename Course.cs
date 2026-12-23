@@ -56,6 +56,7 @@ namespace CRC3D3.FieldJump
             public Vector3[] Points { get; private set; }
         }
 
+        public string Name { get; private set; }
         public string Id { get; private set; }
         public Point[] Route { get; private set; }
         public ParkSection Park { get; private set; }
@@ -64,27 +65,31 @@ namespace CRC3D3.FieldJump
         public Vector3[][] Walls { get; private set; }
         public Vector3[] HiddenTrees { get; private set; }
 
-        internal static Course Current { get; private set; }
         internal int GateCount { get; private set; }
         internal Vector3 StartPoint => Route[0].At;
 
-        internal static bool Reload()
+        internal static string[] Files()
         {
-            string path = Path.Combine(Path.GetDirectoryName(typeof(Course).Assembly.Location), "KickboardRace.yaml");
+            var files = Directory.GetFiles(Path.GetDirectoryName(typeof(Course).Assembly.Location), "*.yaml");
+            Array.Sort(files, StringComparer.Ordinal);
+            return files;
+        }
+
+        internal static Course Load(string path)
+        {
             try
             {
-                Current = Load(path);
-                return true;
+                return Read(path);
             }
             catch (Exception ex)
             {
                 string line = ex is YamlException yaml ? $"（{yaml.Start.Line} 行目）" : "";
                 Plugin.Log.LogError($"コースを読み込めませんでした。{path}{line}\n{ex.GetBaseException().Message}");
-                return false;
+                return null;
             }
         }
 
-        private static Course Load(string path)
+        private static Course Read(string path)
         {
             var course = new DeserializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance)
                 .WithTypeConverter(new VectorConverter()).Build().Deserialize<Course>(File.ReadAllText(path))
@@ -108,6 +113,7 @@ namespace CRC3D3.FieldJump
                     throw new InvalidDataException(message);
             }
 
+            Require(!string.IsNullOrWhiteSpace(Name), "name にコースの表示名が必要です。");
             Require(Regex.IsMatch(Id ?? "", "^[A-Za-z0-9_-]+$"), "id には半角英数字と _ - だけが使えます。");
             Require(Route?.Length >= 2, "route には点が2つ以上必要です。");
             Require(!Array.Exists(Route, p => p == null), "route に中身のない項目があります。");

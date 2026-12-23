@@ -25,15 +25,12 @@
     <Reference Include="$(ManagedDir)\UnityEngine.UI.dll;$(ManagedDir)\Unity.ResourceManager.dll;$(ManagedDir)\WfSystem.FileSystem.dll;$(ManagedDir)\Unity.TextMeshPro.dll;$(ManagedDir)\I2.Localization.dll" Private="false" />
     <Reference Include="$(ManagedDir)\UnityEngine.IMGUIModule.dll;$(ManagedDir)\UnityEngine.TextRenderingModule.dll" Private="false" />
     <Compile Remove="tools/capture/**/*.cs" />
+    <CourseFile Include="*.yaml" Deployed="$(DeployDir)\%(Filename)%(Extension)" />
     <Reference Include="$(GameDir)\BepInEx\core\BepInEx.dll;$(GameDir)\BepInEx\core\0Harmony.dll" Private="false" />
     <Reference Include="$(ManagedDir)\Assembly-CSharp.dll;$(ManagedDir)\MagicaClothV2.dll;$(ManagedDir)\UnityEngine.dll;$(ManagedDir)\UnityEngine.CoreModule.dll;$(ManagedDir)\UnityEngine.PhysicsModule.dll;$(ManagedDir)\UnityEngine.InputLegacyModule.dll" Private="false" />
   </ItemGroup>
   <Target Name="Deploy" AfterTargets="Build" Condition="'$(Deploy)' == 'true'">
-    <PropertyGroup>
-      <CourseFile>$(MSBuildProjectDirectory)\KickboardRace.yaml</CourseFile>
-      <DeployedCourseFile>$(DeployDir)\KickboardRace.yaml</DeployedCourseFile>
-    </PropertyGroup>
-    <Error Condition="Exists('$(DeployedCourseFile)') And $([System.IO.File]::GetLastWriteTime('$(DeployedCourseFile)').Ticks) &gt; $([System.IO.File]::GetLastWriteTime('$(CourseFile)').Ticks)" Text="配備先のコースがリポジトリより新しいため、配備を中止しました。調整した内容をリポジトリの KickboardRace.yaml に取り込むか、配備先のファイルを削除してください: $(DeployedCourseFile)" />
-    <Copy SourceFiles="$(TargetPath);$(CourseFile);$(PkgYamlDotNet)\lib\netstandard2.1\YamlDotNet.dll" DestinationFolder="$(DeployDir)" />
+    <Error Condition="Exists('%(CourseFile.Deployed)') And $([System.IO.File]::GetLastWriteTime('%(CourseFile.Deployed)').Ticks) &gt; $([System.IO.File]::GetLastWriteTime('%(CourseFile.FullPath)').Ticks)" Text="配備先のコースがリポジトリより新しいため、配備を中止しました。調整した内容をリポジトリの %(CourseFile.Filename)%(CourseFile.Extension) に取り込むか、配備先のファイルを削除してください: %(CourseFile.Deployed)" />
+    <Copy SourceFiles="$(TargetPath);@(CourseFile);$(PkgYamlDotNet)\lib\netstandard2.1\YamlDotNet.dll" DestinationFolder="$(DeployDir)" />
   </Target>
 </Project>

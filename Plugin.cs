@@ -38,14 +38,14 @@ namespace CRC3D3.FieldJump
         internal static float RaceTopSpeed => Difficulty.Level().Kmh / 3.6f;
         internal static bool HideMobs => hideMobs.Value;
 
-        private static string CourseKey =>
-            Course.Current.Id + "_" + Difficulty.Level().Kmh.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        private static string CourseKey(Course course) =>
+            course.Id + "_" + Difficulty.Level().Kmh.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        internal static ConfigEntry<int> PersonalBestTimeMs() => records.Bind(StreetRace.RaceId,
-            $"BestTimeMs_{CourseKey}Kmh", 0, "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
+        internal static ConfigEntry<int> PersonalBestTimeMs(Course course) => records.Bind(StreetRace.RaceId,
+            $"BestTimeMs_{CourseKey(course)}Kmh", 0, "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
 
-        internal static string GhostPath() =>
-            System.IO.Path.Combine(Paths.ConfigPath, $"CRC3D3.FieldJump.ghost_{CourseKey}Kmh.bin");
+        internal static string GhostPath(Course course) =>
+            System.IO.Path.Combine(Paths.ConfigPath, $"CRC3D3.FieldJump.ghost_{CourseKey(course)}Kmh.bin");
 
         internal static void SelectDifficulty()
         {
@@ -365,12 +365,12 @@ namespace CRC3D3.FieldJump
 
         internal bool CanStartRace => Race == null && phase == Phase.Ground;
 
-        internal void StartRace(PlayerMoveController player)
+        internal void StartRace(PlayerMoveController player, Course course)
         {
             foreach (var result in GetComponents<StreetRace>())
                 result.StopRace();
             Race = gameObject.AddComponent<StreetRace>();
-            Race.Begin(player, this);
+            Race.Begin(player, this, course);
         }
 
         internal void PlaceRider(PlayerMoveController player, Vector3 point, Vector3 direction)

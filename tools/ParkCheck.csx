@@ -33,10 +33,19 @@ public static class ParkCheck
             Result = "三人称視点でキックボードを降り、停止してください。";
             yield break;
         }
+        var entry = ((System.Collections.IEnumerable)AccessTools.Field(
+            AccessTools.TypeByName("CRC3D3.FieldJump.RaceEntry"), "entries").GetValue(null)).Cast<object>()
+            .FirstOrDefault(e => Traverse.Create(e).Field("course").Property<string>("Id").Value == "Fountain16");
+        if (entry == null)
+        {
+            Result = "Fountain16 のコースがありません。";
+            yield break;
+        }
         var position = player.transform.position;
         var rotation = player.transform.rotation;
         var angle = player.Camera.aroundAngle;
-        AccessTools.Method(jump.GetType(), "StartRace").Invoke(jump, new object[] { player });
+        var course = AccessTools.Method(entry.GetType(), "Reload").Invoke(entry, null);
+        AccessTools.Method(jump.GetType(), "StartRace").Invoke(jump, new object[] { player, course });
         var race = Traverse.Create(jump).Property("Race").GetValue();
         var place = AccessTools.Method(jump.GetType(), "PlaceRider");
         var h = new Harmony("FieldJump.ParkCheck");
@@ -51,8 +60,7 @@ public static class ParkCheck
                 Result = "レースを開始できませんでした。";
                 yield break;
             }
-            var points = (System.Array)Traverse.Create(
-                AccessTools.Property(AccessTools.TypeByName("CRC3D3.FieldJump.Course"), "Current").GetValue(null)).Property("Route").GetValue();
+            var points = (System.Array)Traverse.Create(course).Property("Route").GetValue();
             var gate = AccessTools.Property(points.GetType().GetElementType(), "Gate");
             var gates = Enumerable.Range(0, points.Length).Where(i => (bool)gate.GetValue(points.GetValue(i))).ToArray();
             var entrance = new Vector3(36, 0, -64);

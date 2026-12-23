@@ -20,6 +20,7 @@ public static class DifficultyCheck
     private static System.Type plugin;
     private static Component jump;
     private static Traverse race;
+    private static Traverse entry;
     private static Vector3[] path;
     private static float[] along;
     private static RectTransform follow;
@@ -51,7 +52,7 @@ public static class DifficultyCheck
     private static float RideKmh => Ride.Property<float>("SignedSpeed").Value * 3.6f;
     private static string Phase => race.Field("phase").GetValue().ToString();
     private static float Elapsed => race.Field<float>("elapsed").Value;
-    private static RectTransform Guide => follow.parent.Find("FieldJump.RaceKeyGuide") as RectTransform;
+    private static RectTransform Guide => entry.Field("keyGuide").Field<RectTransform>("guide").Value;
     private static bool GuideShown => Guide != null && Guide.gameObject.activeInHierarchy;
 
     private static Rect ScreenRect(RectTransform t)
@@ -81,7 +82,7 @@ public static class DifficultyCheck
             Check(false, key + (consumed ? " がコース全体図で読まれない" : " がレース中に読まれた"));
     }
 
-    private static System.Collections.IEnumerator StandAtStart(PlayerMoveController p, Vector3 start, Traverse entry)
+    private static System.Collections.IEnumerator StandAtStart(PlayerMoveController p, Vector3 start)
     {
         if (Ride.GetValue() != null)
             AccessTools.Method(jump.GetType(), "Dismount").Invoke(jump, null);
@@ -216,11 +217,18 @@ public static class DifficultyCheck
             Result = "フィールドの三人称視点で、キックボードを降りて手を離してください。";
             yield break;
         }
+        entry = ((System.Collections.IEnumerable)AccessTools.Field(
+            AccessTools.TypeByName("CRC3D3.FieldJump.RaceEntry"), "entries").GetValue(null)).Cast<object>()
+            .Select(e => Traverse.Create(e))
+            .FirstOrDefault(e => e.Field("course").Property<string>("Id").Value == "Fountain16");
+        if (entry == null)
+        {
+            Result = "Fountain16 のコースがありません。";
+            yield break;
+        }
         difficulty = Traverse.Create(plugin).Field("raceDifficulty").GetValue<ConfigEntryBase>();
         var records = Traverse.Create(plugin).Field("records").GetValue<ConfigFile>();
-        var course = Traverse.Create(
-            AccessTools.Property(AccessTools.TypeByName("CRC3D3.FieldJump.Course"), "Current").GetValue(null));
-        var entry = Traverse.Create(AccessTools.Field(AccessTools.TypeByName("CRC3D3.FieldJump.RaceEntry"), "entry").GetValue(null));
+        var course = entry.Field("course");
         var start = course.Property<Vector3>("StartPoint").Value;
         var points = (System.Array)course.Property("Route").GetValue();
         path = new Vector3[points.Length];
@@ -255,8 +263,8 @@ public static class DifficultyCheck
             for (int i = 0; i < Names.Length; i++)
             {
                 difficulty.BoxedValue = System.Enum.Parse(difficulty.SettingType, Names[i]);
-                bests[i] = (ConfigEntry<int>)AccessTools.Method(plugin, "PersonalBestTimeMs").Invoke(null, null);
-                ghostFiles[i] = (string)AccessTools.Method(plugin, "GhostPath").Invoke(null, null);
+                bests[i] = (ConfigEntry<int>)AccessTools.Method(plugin, "PersonalBestTimeMs").Invoke(null, new[] { course.GetValue() });
+                ghostFiles[i] = (string)AccessTools.Method(plugin, "GhostPath").Invoke(null, new[] { course.GetValue() });
                 listed[i] = recordsText.Contains("\n" + bests[i].Definition.Key + " = ");
                 savedBests[i] = bests[i].Value;
                 if (System.IO.File.Exists(ghostFiles[i]))
@@ -271,13 +279,13 @@ public static class DifficultyCheck
             h.Patch(type.GetMethod("GetKey", arg), null, new HarmonyMethod(typeof(DifficultyCheck).GetMethod("Hold")));
             UnityEngine.Time.captureDeltaTime = Step;
 
-            yield return StandAtStart(p, start, entry);
+            yield return StandAtStart(p, start);
             Check(entry.Field<bool>("promptVisible").Value, "スタート地点でコース全体図が出る");
             yield return CheckGuide(followShown);
             p.SetPos(start + Vector3.back * 5f);
             for (int i = 0; i < 60 && GuideShown; i++) yield return null;
             Check(!entry.Field<bool>("promptVisible").Value && !GuideShown, "スタート地点から離れるとキーガイドが消える");
-            yield return StandAtStart(p, start, entry);
+            yield return StandAtStart(p, start);
             var steps = new[] { (KeyCode.RightArrow, "Hard"), (KeyCode.RightArrow, "Hard"), (KeyCode.LeftArrow, "Normal"), (KeyCode.LeftArrow, "Easy") };
             foreach (var step in steps)
             {
@@ -308,7 +316,7 @@ public static class DifficultyCheck
             {
                 if (level > 0)
                 {
-                    yield return StandAtStart(p, start, entry);
+                    yield return StandAtStart(p, start);
                     yield return Press(KeyCode.RightArrow, true);
                 }
                 Check(Selected == Names[level], $"{Names[level]} を選んでスタート");

@@ -182,6 +182,7 @@ namespace CRC3D3.FieldJump
         internal sealed class CoursePreview
         {
             internal readonly Texture2D Map = CreateMap();
+            private readonly Course course;
             private readonly Vector2 start;
             private readonly string length;
             private readonly GUIStyle label = new GUIStyle(GUI.skin.label)
@@ -193,6 +194,7 @@ namespace CRC3D3.FieldJump
 
             internal CoursePreview(Course course)
             {
+                this.course = course;
                 start = MapPoint(course.StartPoint) * 2f;
                 TraceRoute(course, Map, new Color32[Map.width * Map.height], 0, 0);
                 float meters = 0f;
@@ -207,7 +209,7 @@ namespace CRC3D3.FieldJump
                 if (best == null || topSpeed != Plugin.RaceTopSpeed)
                 {
                     topSpeed = Plugin.RaceTopSpeed;
-                    best = Plugin.PersonalBestTimeMs();
+                    best = Plugin.PersonalBestTimeMs(course);
                 }
 
                 const float width = MapWidth * 2f, height = MapHeight * 2f;

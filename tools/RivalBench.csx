@@ -29,8 +29,22 @@ public static class RivalBench
         avoid[c] = time;
     }
 
-    public static string Measure(string level)
+    private static object LoadCourse(string id)
     {
+        foreach (var entry in (System.Collections.IEnumerable)AccessTools.Field(
+            AccessTools.TypeByName("CRC3D3.FieldJump.RaceEntry"), "entries").GetValue(null))
+            if (Traverse.Create(entry).Field("course").Property<string>("Id").Value == id)
+            {
+                var course = AccessTools.Method(entry.GetType(), "Reload").Invoke(entry, null);
+                if (course != null)
+                    return course;
+            }
+        throw new System.InvalidOperationException(id + " のコースを読み込めませんでした。");
+    }
+
+    public static string Measure(string level, string courseId = "Fountain16")
+    {
+        var course = LoadCourse(courseId);
         recovers.Clear();
         wallHits.Clear();
         avoid.Clear();
@@ -40,7 +54,7 @@ public static class RivalBench
         difficulty.BoxedValue = System.Enum.Parse(difficulty.SettingType, level);
         var p = CrcMove.Controller.PlayerMoveController.Instance;
         var jump = p.GetComponent("Jump");
-        AccessTools.Method(jump.GetType(), "StartRace").Invoke(jump, new object[] { p });
+        AccessTools.Method(jump.GetType(), "StartRace").Invoke(jump, new object[] { p, course });
         var race = Traverse.Create(jump).Property("Race").GetValue();
         var raceType = race.GetType();
         var opponents = (System.Collections.IList)Traverse.Create(race).Field("opponents").GetValue();
@@ -62,7 +76,7 @@ public static class RivalBench
         }
 
         float top = Traverse.Create(plugin).Property<float>("RaceTopSpeed").Value;
-        var sb = new System.Text.StringBuilder($"{level} {top * 3.6f:F0} km/h\n");
+        var sb = new System.Text.StringBuilder($"{courseId} {level} {top * 3.6f:F0} km/h\n");
         foreach (var o in copies)
         {
             var t = Traverse.Create(o);
@@ -84,14 +98,14 @@ public static class RivalBench
         return sb.ToString();
     }
 
-    public static string Run()
+    public static string Run(string courseId = "Fountain16")
     {
         var plugin = AccessTools.TypeByName("CRC3D3.FieldJump.Plugin");
         var difficulty = Traverse.Create(plugin).Field("raceDifficulty").GetValue<BepInEx.Configuration.ConfigEntryBase>();
         var original = difficulty.BoxedValue;
         try
         {
-            return Measure("Easy") + Measure("Normal") + Measure("Hard");
+            return Measure("Easy", courseId) + Measure("Normal", courseId) + Measure("Hard", courseId);
         }
         finally
         {

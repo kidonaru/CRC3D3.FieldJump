@@ -35,22 +35,22 @@ namespace CRC3D3.FieldJump
         internal bool Waiting => phase == Phase.Countdown;
         private int Countdown => Mathf.CeilToInt(3f - elapsed);
 
-        internal void Begin(PlayerMoveController player, Jump jump)
+        internal void Begin(PlayerMoveController player, Jump jump, Course course)
         {
             this.player = player;
             this.jump = jump;
-            if (!Course.Reload())
+            this.course = course;
+            if (course == null)
             {
                 Result("コースを読み込めませんでした");
                 return;
             }
-            course = Course.Current;
             try
             {
-                record = Plugin.PersonalBestTimeMs();
+                record = Plugin.PersonalBestTimeMs(course);
                 previousBest = record.Value;
                 run = new GhostRun { SplitsMs = new int[course.GateCount] };
-                ghostPath = Plugin.GhostPath();
+                ghostPath = Plugin.GhostPath(course);
                 ghost = GhostRun.Load(ghostPath);
                 if (ghost != null && (ghost.FinishMs != previousBest || ghost.SplitsMs.Length != course.GateCount))
                     ghost = null;

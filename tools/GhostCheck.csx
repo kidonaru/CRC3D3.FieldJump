@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using CrcMove.Controller;
 using HarmonyLib;
@@ -12,6 +13,7 @@ public static class GhostCheck
     private static Vector3[] path;
     private static float[] along;
     private static Traverse race;
+    private static object course;
 
     private static void Check(bool ok, string action)
     {
@@ -44,7 +46,7 @@ public static class GhostCheck
     private static System.Collections.IEnumerator Drive(PlayerMoveController p, Component jump, float speed,
         List<(float Time, Vector3 Position)> trace, System.Action<GameObject> watch)
     {
-        AccessTools.Method(jump.GetType(), "StartRace").Invoke(jump, new object[] { p });
+        AccessTools.Method(jump.GetType(), "StartRace").Invoke(jump, new object[] { p, course });
         race = Traverse.Create(Traverse.Create(jump).Property("Race").GetValue());
         while (true)
         {
@@ -82,6 +84,15 @@ public static class GhostCheck
             Result = "フィールドの三人称視点で、キックボードを降りて手を離してください。";
             yield break;
         }
+        var entry = ((System.Collections.IEnumerable)AccessTools.Field(
+            AccessTools.TypeByName("CRC3D3.FieldJump.RaceEntry"), "entries").GetValue(null)).Cast<object>()
+            .FirstOrDefault(e => Traverse.Create(e).Field("course").Property<string>("Id").Value == "Fountain16");
+        course = entry == null ? null : AccessTools.Method(entry.GetType(), "Reload").Invoke(entry, null);
+        if (course == null)
+        {
+            Result = "Fountain16 のコースを読み込めませんでした。";
+            yield break;
+        }
         var difficulty = Traverse.Create(plugin).Field("raceDifficulty").GetValue<ConfigEntryBase>();
         var records = Traverse.Create(plugin).Field("records").GetValue<ConfigFile>();
         var follower = p.ChaserList.Count == 0 ? null : p.ChaserList[0];
@@ -93,8 +104,7 @@ public static class GhostCheck
         var originalDifficulty = difficulty.BoxedValue;
         var dt = UnityEngine.Time.captureDeltaTime;
         var raceType = AccessTools.TypeByName("CRC3D3.FieldJump.StreetRace");
-        var points = (System.Array)Traverse.Create(
-            AccessTools.Property(AccessTools.TypeByName("CRC3D3.FieldJump.Course"), "Current").GetValue(null)).Property("Route").GetValue();
+        var points = (System.Array)Traverse.Create(course).Property("Route").GetValue();
         path = new Vector3[points.Length];
         along = new float[points.Length];
         for (int i = 0; i < points.Length; i++)
@@ -112,11 +122,11 @@ public static class GhostCheck
         try
         {
             // 利用者の記録を登録済みにして、保存し直しても説明が消えないようにする。
-            AccessTools.Method(plugin, "PersonalBestTimeMs").Invoke(null, null);
+            AccessTools.Method(plugin, "PersonalBestTimeMs").Invoke(null, new[] { course });
             string recordsText = System.IO.File.ReadAllText(records.ConfigFilePath);
             difficulty.BoxedValue = System.Enum.Parse(difficulty.SettingType, "Easy");
-            best = (ConfigEntry<int>)AccessTools.Method(plugin, "PersonalBestTimeMs").Invoke(null, null);
-            ghostFile = (string)AccessTools.Method(plugin, "GhostPath").Invoke(null, null);
+            best = (ConfigEntry<int>)AccessTools.Method(plugin, "PersonalBestTimeMs").Invoke(null, new[] { course });
+            ghostFile = (string)AccessTools.Method(plugin, "GhostPath").Invoke(null, new[] { course });
             listed = recordsText.Contains("\n" + best.Definition.Key + " = ");
             savedBest = best.Value;
             if (System.IO.File.Exists(ghostFile))
