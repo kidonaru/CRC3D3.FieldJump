@@ -154,7 +154,7 @@ namespace CRC3D3.FieldJump
                 float radius = pass == 0 ? border : active ? 2.3f : 1.6f;
                 Color color = pass == 0 ? Navy : road;
                 Stroke(a, b, radius, color);
-                foreach (var branch in course.Park.Branches)
+                foreach (var branch in course.Branches)
                     if (route[i - 1].At == branch[0])
                         for (int j = 1; j < branch.Length; j++)
                             Stroke(MapPoint(branch[j - 1]), MapPoint(branch[j]), radius, color);

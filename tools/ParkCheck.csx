@@ -75,15 +75,15 @@ public static class ParkCheck
                 place.Invoke(jump, new object[] { player, point, direction });
             };
 
-            var detour = new Vector3(-74, 0, -127);
+            var detour = new Vector3(-96, 0, -80);
             startAt(detour, Vector3.back);
             yield return new WaitForSeconds(1.2f);
-            Result += (Vector3.Distance(player.transform.position, detour) < 1f ? "成功 " : "失敗 ") + "公園内で寄り道\n";
+            Result += (Vector3.Distance(player.transform.position, detour) < 1f ? "成功 " : "失敗 ") + "ラインから30 m離れても続行\n";
 
-            startAt(new Vector3(-105, 0, -66), Vector3.back);
+            startAt(new Vector3(70, 2, -100), Vector3.back);
             yield return new WaitForSeconds(1.2f);
             Result += (Vector3.Distance(player.transform.position, entrance) < 1f ? "成功 " : "失敗 ") +
-                "公園外でコースを外れるとゲートに復帰\n";
+                "公園内でもラインから36 m以上離れるとゲートに復帰\n";
 
             var type = typeof(Scourt.Utility.InputUtility);
             var arg = new System.Type[] { typeof(KeyCode) };

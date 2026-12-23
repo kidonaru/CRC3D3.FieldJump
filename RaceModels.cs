@@ -15,11 +15,12 @@ namespace CRC3D3.FieldJump
         private readonly List<Material> paints = new List<Material>();
         private readonly List<MeshRenderer> hiddenParts = new List<MeshRenderer>();
         private readonly List<Collider> hiddenTrunks = new List<Collider>();
-        private ParkTrees parkTrees;
+        private readonly List<TreeCut> treeCuts = new List<TreeCut>();
         private readonly List<GameObject> suspendedCollisions = new List<GameObject>();
         private readonly List<GameObject> cameraBoxes = new List<GameObject>();
         private readonly List<(Vector3 Center, float HalfWidth)> roadSections = new List<(Vector3, float)>();
         private const float AsphaltHalfWidth = 7.5f;
+        private const float MaxSingleTreeWidth = 10f;
         private static readonly MethodInfo addColliders;
         private static readonly MethodInfo getParent;
         private static RaceModels racing;
@@ -257,19 +258,26 @@ namespace CRC3D3.FieldJump
             }
         }
 
-        internal void HideTrees(Vector3[] centers, FieldGeometry geometry)
+        internal void HideTrees(Course.Tree[] trees, FieldGeometry geometry)
         {
-            parkTrees = new ParkTrees(centers, geometry);
             foreach (var part in Object.FindObjectsOfType<MeshRenderer>())
             {
-                if (!part.enabled || !part.name.StartsWith("crc_TreeC_", StringComparison.Ordinal) ||
-                    !Array.Exists(centers, part.bounds.Contains))
+                if (!part.enabled || !(part.name.Contains("Tree") || part.name.Contains("_AtC")))
                     continue;
+                var bounds = part.bounds;
+                var inside = Array.FindAll(trees, t => bounds.Contains(t.At));
+                if (inside.Length == 0)
+                    continue;
+                if (Mathf.Max(bounds.size.x, bounds.size.z) > MaxSingleTreeWidth)
+                {
+                    treeCuts.Add(new TreeCut(part, inside, geometry));
+                    continue;
+                }
                 hiddenParts.Add(part);
                 part.enabled = false;
             }
-            foreach (var center in centers)
-            foreach (var trunk in Physics.OverlapSphere(center, .5f, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore))
+            foreach (var tree in trees)
+            foreach (var trunk in Physics.OverlapSphere(tree.At, .5f, FieldFloor.GroundMask, QueryTriggerInteraction.Ignore))
             {
                 trunk.enabled = false;
                 hiddenTrunks.Add(trunk);
@@ -644,7 +652,8 @@ namespace CRC3D3.FieldJump
             foreach (var trunk in hiddenTrunks)
                 if (trunk != null)
                     trunk.enabled = true;
-            parkTrees?.Restore();
+            foreach (var cut in treeCuts)
+                cut.Restore();
             if (root != null)
             {
                 root.SetActive(false);

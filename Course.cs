@@ -16,8 +16,10 @@ namespace CRC3D3.FieldJump
         internal const float RampHeight = 2.1f;
         internal const float RampSpeed = 50f;
         internal const float LaunchGrade = .001f;
+        private const float OffCourseDistance = 36f;
+        private const float OffCourseDrop = 6f;
 
-        internal enum Surface { Existing, Viaduct, Asphalt, Roof, Park }
+        internal enum Surface { Existing, Viaduct, Asphalt, Roof }
         internal enum Side { Left, Right }
 
         internal sealed class Point
@@ -25,22 +27,8 @@ namespace CRC3D3.FieldJump
             public Vector3 At { get; private set; }
             public Surface Road { get; private set; }
             public bool Gate { get; private set; }
+            public float? GateWidth { get; private set; }
             public bool AutoSign { get; private set; } = true;
-        }
-
-        internal sealed class ParkSection
-        {
-            public ParkArea Area { get; private set; }
-            public Vector3[][] Branches { get; internal set; }
-        }
-
-        internal sealed class ParkArea
-        {
-            public Vector2 X { get; private set; }
-            public Vector2 Z { get; private set; }
-
-            internal bool Contains(Vector3 point) =>
-                point.x >= X.x && point.x <= X.y && point.z >= Z.x && point.z <= Z.y;
         }
 
         internal sealed class Ramp
@@ -56,14 +44,20 @@ namespace CRC3D3.FieldJump
             public Vector3[] Points { get; private set; }
         }
 
+        internal sealed class Tree
+        {
+            public Vector3 At { get; private set; }
+            public float Width { get; private set; } = 4f;
+        }
+
         public string Name { get; private set; }
         public string Id { get; private set; }
         public Point[] Route { get; private set; }
-        public ParkSection Park { get; private set; }
+        public Vector3[][] Branches { get; private set; }
         public Ramp[] Ramps { get; private set; }
         public Sign[] Signs { get; private set; }
         public Vector3[][] Walls { get; private set; }
-        public Vector3[] HiddenTrees { get; private set; }
+        public Tree[] HiddenTrees { get; private set; }
 
         internal int GateCount { get; private set; }
         internal Vector3 StartPoint => Route[0].At;
@@ -95,12 +89,11 @@ namespace CRC3D3.FieldJump
             var course = new DeserializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance)
                 .WithTypeConverter(new VectorConverter()).Build().Deserialize<Course>(File.ReadAllText(path))
                 ?? throw new InvalidDataException("ファイルが空です。");
-            course.Park ??= new ParkSection();
-            course.Park.Branches ??= Array.Empty<Vector3[]>();
+            course.Branches ??= Array.Empty<Vector3[]>();
             course.Ramps ??= Array.Empty<Ramp>();
             course.Signs ??= Array.Empty<Sign>();
             course.Walls ??= Array.Empty<Vector3[]>();
-            course.HiddenTrees ??= Array.Empty<Vector3>();
+            course.HiddenTrees ??= Array.Empty<Tree>();
             course.Validate();
             course.GateCount = Array.FindAll(course.Route, p => p.Gate).Length;
             return course;
@@ -125,14 +118,17 @@ namespace CRC3D3.FieldJump
                 Require(Route[i].Road == Surface.Existing, $"route の {i + 1} 番目には road を指定できません。");
             for (int i = 0; i < last; i++)
                 Require(Run(i) > 0f, $"route の {i + 1} 番目と {i + 2} 番目の水平位置が同じです。");
-            Require(Park.Area != null || !Array.Exists(Route, p => p.Road == Surface.Park),
-                "road: park を使うには park の area が必要です。");
-            for (int i = 0; i < Park.Branches.Length; i++)
+            for (int i = 0; i < Route.Length; i++)
+                Require(!(Route[i].GateWidth <= 0f), $"route の {i + 1} 番目の gateWidth は 0 より大きくしてください。");
+            for (int i = 0; i < Branches.Length; i++)
             {
-                var branch = Park.Branches[i];
-                Require(branch?.Length >= 2, $"park の branches の {i + 1} 番目には点が2つ以上必要です。");
+                var branch = Branches[i];
+                Require(branch?.Length >= 2, $"branches の {i + 1} 番目には点が2つ以上必要です。");
                 Require(Array.Exists(Route, p => p.At == branch[0]),
-                    $"park の branches の {i + 1} 番目は route にある点から始めてください。");
+                    $"branches の {i + 1} 番目は route にある点から始めてください。");
+                for (int j = 1; j < branch.Length; j++)
+                    Require(Vector3.ProjectOnPlane(branch[j] - branch[j - 1], Vector3.up) != Vector3.zero,
+                        $"branches の {i + 1} 番目の {j} 番目と {j + 1} 番目の水平位置が同じです。");
             }
             for (int i = 0; i < Signs.Length; i++)
                 Require(Signs[i]?.Points?.Length >= 2, $"signs の {i + 1} 番目には points が2つ以上必要です。");
@@ -170,9 +166,8 @@ namespace CRC3D3.FieldJump
             return 0f;
         }
 
-        internal float HalfWidth(int i) =>
-            Route[i].Road == Surface.Park || Route[i].Road == Surface.Viaduct ||
-            Route[i - 1].Road == Surface.Viaduct ? 8.4f : 5.3f;
+        internal float HalfWidth(int i) => Route[i].GateWidth / 2f ??
+            (Route[i].Road == Surface.Viaduct || Route[i - 1].Road == Surface.Viaduct ? 8.4f : 5.3f);
 
         internal Vector3 GateDirection(int i)
         {
@@ -205,11 +200,7 @@ namespace CRC3D3.FieldJump
             float progress = start;
             for (int i = start; i < end; i++)
             {
-                var edge = Route[i + 1].At - Route[i].At;
-                var offset = position - Route[i].At;
-                edge.y = offset.y = 0f;
-                float t = Mathf.Clamp01(Vector3.Dot(offset, edge) / edge.sqrMagnitude);
-                float distance = (offset - t * edge).sqrMagnitude;
+                float distance = SqrDistance(position, Route[i].At, Route[i + 1].At, out float t);
                 if (distance >= nearest)
                     continue;
                 nearest = distance;
@@ -218,16 +209,46 @@ namespace CRC3D3.FieldJump
             return progress;
         }
 
+        internal bool OffCourse(Vector3 position, int start, int end)
+        {
+            float progress = Progress(position, start, end, out float nearest);
+            int index = Mathf.Min((int)progress, end - 1);
+            float roadY = Mathf.Lerp(Route[index].At.y, Route[index + 1].At.y, progress - index);
+            foreach (var branch in Branches)
+            {
+                int rejoin = Array.FindLastIndex(Route, p => p.At == branch[branch.Length - 1]);
+                if (Array.FindIndex(Route, p => p.At == branch[0]) >= end || (rejoin >= 0 && rejoin <= start))
+                    continue;
+                for (int i = 1; i < branch.Length; i++)
+                {
+                    float distance = SqrDistance(position, branch[i - 1], branch[i], out float t);
+                    if (distance >= nearest)
+                        continue;
+                    nearest = distance;
+                    roadY = Mathf.Lerp(branch[i - 1].y, branch[i].y, t);
+                }
+            }
+            return nearest >= OffCourseDistance * OffCourseDistance || position.y <= roadY - OffCourseDrop;
+        }
+
+        private static float SqrDistance(Vector3 position, Vector3 from, Vector3 to, out float t)
+        {
+            var edge = to - from;
+            var offset = position - from;
+            edge.y = offset.y = 0f;
+            t = Mathf.Clamp01(Vector3.Dot(offset, edge) / edge.sqrMagnitude);
+            return (offset - t * edge).sqrMagnitude;
+        }
+
         private sealed class VectorConverter : IYamlTypeConverter
         {
-            public bool Accepts(Type type) => type == typeof(Vector3) || type == typeof(Vector2);
+            public bool Accepts(Type type) => type == typeof(Vector3);
 
             public object ReadYaml(IParser parser, Type type, ObjectDeserializer rootDeserializer)
             {
                 float Number() => float.Parse(parser.Consume<Scalar>().Value, CultureInfo.InvariantCulture);
                 parser.Consume<SequenceStart>();
-                object vector = type == typeof(Vector3)
-                    ? (object)new Vector3(Number(), Number(), Number()) : new Vector2(Number(), Number());
+                var vector = new Vector3(Number(), Number(), Number());
                 parser.Consume<SequenceEnd>();
                 return vector;
             }

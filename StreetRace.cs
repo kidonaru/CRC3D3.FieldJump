@@ -68,7 +68,7 @@ namespace CRC3D3.FieldJump
                 var route = course.Route;
                 var path = Array.ConvertAll(route, p => p.At);
                 models.RacingLine(path);
-                foreach (var branch in course.Park.Branches)
+                foreach (var branch in course.Branches)
                     models.RacingLine(branch, skipFirst: true);
                 for (int i = 1; i < route.Length; i++)
                 {
@@ -81,8 +81,7 @@ namespace CRC3D3.FieldJump
                     }
                     if (route[i].Gate)
                         models.StreetGate(path[i], course.GateDirection(i), course.HalfWidth(i), i == route.Length - 1);
-                    if (i + 1 < route.Length && route[i].AutoSign && road != Surface.Park &&
-                        route[i - 1].Road != Surface.Park && course.Turn(i) > MinSignTurn(road))
+                    if (i + 1 < route.Length && route[i].AutoSign && course.Turn(i) > MinSignTurn(road))
                         models.Chevrons(path[i - 1], path[i], path[i + 1], course.HalfWidth(i) + 3f, jump.Geometry);
                 }
                 foreach (var sign in course.Signs)
@@ -195,12 +194,7 @@ namespace CRC3D3.FieldJump
             previous = current;
             if (t < 0f)
             {
-                float progress = course.Progress(current, last, target, out float distanceSquared);
-                int i = Mathf.Min((int)progress, target - 1);
-                float roadY = Mathf.Lerp(course.Route[i].At.y, course.Route[i + 1].At.y, progress - i);
-                bool inPark = course.Route[last].Road == Surface.Park && course.Park.Area.Contains(current);
-                bool outside = (!inPark && distanceSquared >= 24f * 24f) || current.y <= roadY - 6f;
-                offCourseTime = outside ? offCourseTime + dt : 0f;
+                offCourseTime = course.OffCourse(current, last, target) ? offCourseTime + dt : 0f;
                 if (offCourseTime >= .8f)
                 {
                     Recover();
