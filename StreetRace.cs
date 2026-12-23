@@ -135,7 +135,7 @@ namespace CRC3D3.FieldJump
         internal void Retire()
         {
             jump.Dismount();
-            var rotation = Quaternion.LookRotation(course.Route[1].At - course.StartPoint);
+            var rotation = Quaternion.LookRotation(course.StartDirection);
             player.SetPosWithChaser(course.StartPoint, rotation.eulerAngles);
             player.Camera.aroundAngle = new Vector2(rotation.eulerAngles.y, player.Camera.aroundAngle.y);
         }
@@ -329,7 +329,7 @@ namespace CRC3D3.FieldJump
                     1 => (1.3f, .24f, .92f),
                     _ => (2.43f, .23f, .84f)
                 };
-                Position = course.StartPoint + Vector3.right * (lane * .92f);
+                Position = course.StartPoint + Vector3.Cross(Vector3.up, course.StartDirection) * (lane * .92f);
                 ground = Position.y;
                 Aim();
                 Rider = new RaceRival(maid);

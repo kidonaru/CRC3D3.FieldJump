@@ -67,6 +67,7 @@ namespace CRC3D3.FieldJump
 
         internal int GateCount { get; private set; }
         internal Vector3 StartPoint => Route[0].At;
+        internal Vector3 StartDirection => Vector3.ProjectOnPlane(Route[1].At - Route[0].At, Vector3.up).normalized;
 
         internal static string[] Files()
         {

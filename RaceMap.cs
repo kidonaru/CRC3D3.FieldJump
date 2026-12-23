@@ -18,6 +18,8 @@ namespace CRC3D3.FieldJump
         private static Vector2 MapPoint(Vector3 point) =>
             new Vector2(MapWidth * .5f - point.x * .238f, MapHeight * .5f + (point.z - 32f) * .238f);
 
+        private static Vector2 MapHeading(Vector3 direction) => new Vector2(-direction.x, direction.z);
+
         private void DrawMap()
         {
             if (map == null)
@@ -171,9 +173,11 @@ namespace CRC3D3.FieldJump
             if (overview)
             {
                 var start = MapPoint(course.StartPoint);
-                var tip = start + new Vector2(0, 19);
-                Stroke(tip, tip + new Vector2(-4, -5), 1.5f, Lime);
-                Stroke(tip, tip + new Vector2(4, -5), 1.5f, Lime);
+                var heading = MapHeading(course.StartDirection);
+                var side = Vector2.Perpendicular(heading) * 4f;
+                var tip = start + heading * 19f;
+                Stroke(tip, tip - heading * 5f + side, 1.5f, Lime);
+                Stroke(tip, tip - heading * 5f - side, 1.5f, Lime);
             }
             map.SetPixels32(pixels);
             map.Apply(true, overview);
@@ -184,6 +188,7 @@ namespace CRC3D3.FieldJump
             internal readonly Texture2D Map = CreateMap();
             private readonly Course course;
             private readonly Vector2 start;
+            private readonly bool startsLeft;
             private readonly string length;
             private readonly GUIStyle label = new GUIStyle(GUI.skin.label)
             {
@@ -196,6 +201,7 @@ namespace CRC3D3.FieldJump
             {
                 this.course = course;
                 start = MapPoint(course.StartPoint) * 2f;
+                startsLeft = MapHeading(course.StartDirection).x < 0f;
                 TraceRoute(course, Map, new Color32[Map.width * Map.height], 0, 0);
                 float meters = 0f;
                 var route = course.Route;
@@ -238,7 +244,8 @@ namespace CRC3D3.FieldJump
                 Caption(Area(18, 4, 180, 48), "コース全体図", 21, Color.white, TextAnchor.MiddleLeft);
                 Caption(Area(width - 140, 4, 122, 48), length, 20, Blue, TextAnchor.MiddleRight);
                 GUI.DrawTexture(Area(0, 52, width, height), Map);
-                Caption(Area(start.x - 115, 52 + start.y - 13, 96, 26), "START", 16, Lime, TextAnchor.MiddleRight);
+                Caption(Area(startsLeft ? start.x + 19 : start.x - 115, 52 + start.y - 13, 96, 26), "START", 16, Lime,
+                    startsLeft ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
 
                 float row = height + 52;
                 var selected = Plugin.Difficulty;

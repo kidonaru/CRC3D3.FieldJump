@@ -91,7 +91,8 @@ namespace CRC3D3.FieldJump
         private void ShowCourse(Course course)
         {
             this.course = course;
-            transform.position = course.StartPoint - Vector3.forward * 1.8f;
+            transform.SetPositionAndRotation(course.StartPoint - course.StartDirection * 1.8f,
+                Quaternion.LookRotation(course.StartDirection));
             marker.transform.position = course.StartPoint;
             var data = Traverse.Create(destination);
             data.Field("uniqueName").SetValue("FieldJump." + course.Id);
