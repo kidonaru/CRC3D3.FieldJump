@@ -45,7 +45,7 @@ namespace CRC3D3.FieldJump
             $"BestTimeMs_{CourseKey(course)}Kmh", 0, "最高速設定ごとの自己ベスト（ミリ秒、0 は未完走）");
 
         internal static string GhostPath(Course course) =>
-            System.IO.Path.Combine(Paths.ConfigPath, $"CRC3D3.FieldJump.ghost_{CourseKey(course)}Kmh.bin");
+            System.IO.Path.Combine(Paths.ConfigPath, "FieldJump", $"ghost_{CourseKey(course)}Kmh.bin");
 
         internal static void SelectDifficulty()
         {
@@ -59,7 +59,7 @@ namespace CRC3D3.FieldJump
         private void Awake()
         {
             Log = Logger;
-            records = new ConfigFile(System.IO.Path.Combine(Paths.ConfigPath, "CRC3D3.FieldJump.records.cfg"), false);
+            records = new ConfigFile(System.IO.Path.Combine(Paths.ConfigPath, "FieldJump", "records.cfg"), false);
             jumpKey = Config.Bind("Input", "Jump", KeyCode.Space, "フィールドでジャンプするキー");
             rideKey = Config.Bind("Input", "Ride", KeyCode.B, "フィールドで電動キックボードに乗り降りするキー");
             passengerKey = Config.Bind("Input", "Passenger", KeyCode.Q, "同行メイドをキックボードの後ろに乗せる・降ろすキー");
