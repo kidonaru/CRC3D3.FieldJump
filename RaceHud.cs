@@ -11,12 +11,13 @@ namespace CRC3D3.FieldJump
         private static readonly Color Blue = new Color(.18f, .85f, 1f);
         private static readonly Color Amber = new Color(1f, .58f, .2f);
         private static readonly Color Slate = new Color(.09f, .16f, .23f);
-        private static readonly string[] Tips =
+        private static string SlowDown =>
+            GameMain.ConfigManager.game.DefaultMoveRun ? "左 Shift を押して減速" : "左 Shift を離して減速";
+        private static string[] Tips => new[]
         {
-            "急カーブの手前では W を離して減速しましょう",
-            "赤い矢印の区間に入る前に S でブレーキをかけましょう",
-            "空中で W を離して A か D を押すと、着地からドリフトで曲がれます",
-            "上り坂の頂上は勢いがあると飛び出します。手前で減速しましょう"
+            $"急カーブの手前では {SlowDown}しましょう",
+            "ジャンプ中にマウスでカーブの出口を向くと、着地からドリフトできます",
+            $"坂の頂上で飛び出さないように、{SlowDown}しましょう"
         };
         private GUIStyle label;
         private float scale;
@@ -95,8 +96,7 @@ namespace CRC3D3.FieldJump
         {
             var controls = new (string Key, string Action)[]
             {
-                ("W", "加速。カメラを回すと曲がる"),
-                ("S", "ブレーキ"),
+                ("W", "加速。マウスで視点を回すと曲がる"),
                 ("左 Shift", GameMain.ConfigManager.game.DefaultMoveRun ? "押している間だけ低速走行" : "押している間だけ高速走行"),
                 (Plugin.JumpKey.ToString(), "ジャンプ。空中でもう一度押すと二段ジャンプ"),
                 (Plugin.ReturnToCheckpointKey.ToString(), "直前のゲートに戻る")
@@ -113,7 +113,7 @@ namespace CRC3D3.FieldJump
                 Text(-284, row, 160, 34, controls[i].Key, 16, Lime);
                 Text(-108, row, 392, 34, controls[i].Action, 17, Color.white, TextAnchor.MiddleLeft);
             }
-            Text(-284, bottom, 568, 36, "赤い矢印の区間は、手前で減速しないと曲がりきれません", 17, Amber);
+            Text(-284, bottom, 568, 36, $"赤い矢印の急カーブでは、手前で {SlowDown}します", 17, Amber);
             Text(-284, bottom + 42, 568, 40, "E でカウントダウン開始", 20, Lime);
         }
 
