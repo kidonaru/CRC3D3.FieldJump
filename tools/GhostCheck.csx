@@ -48,6 +48,8 @@ public static class GhostCheck
     {
         AccessTools.Method(jump.GetType(), "StartRace").Invoke(jump, new object[] { p, course });
         race = Traverse.Create(Traverse.Create(jump).Property("Race").GetValue());
+        if (Phase == "Briefing")
+            race.Method("StartCountdown").GetValue();
         while (true)
         {
             yield return null;

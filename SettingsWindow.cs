@@ -249,6 +249,7 @@ namespace CRC3D3.FieldJump
                     view.EndLayout();
                 }
                 Toggle("モブと一般NPCを隠す（次のレースから）", hideMobs);
+                Toggle("次のレースの前に遊び方を表示", showTutorial);
             }
 
             private void DrawKeys()

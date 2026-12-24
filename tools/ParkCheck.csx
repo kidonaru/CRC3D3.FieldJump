@@ -44,6 +44,8 @@ public static class ParkCheck
         try
         {
             var state = Traverse.Create(race);
+            if (state.Field("phase").GetValue().ToString() == "Briefing")
+                state.Method("StartCountdown").GetValue();
             while (state.Property<bool>("Waiting").Value)
                 yield return null;
             if (state.Field("phase").GetValue().ToString() != "Racing")

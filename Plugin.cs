@@ -20,6 +20,7 @@ namespace CRC3D3.FieldJump
         private static ConfigEntry<KeyCode> nextDifficultyKey;
         private static ConfigEntry<RaceDifficulty> raceDifficulty;
         private static ConfigEntry<bool> hideMobs;
+        private static ConfigEntry<bool> showTutorial;
         private static ConfigFile records;
         internal static BepInEx.Logging.ManualLogSource Log { get; private set; }
         private static ConfigEntry<float> height;
@@ -32,11 +33,18 @@ namespace CRC3D3.FieldJump
         internal static bool AvoidWalls => avoidWalls.Value;
         internal static bool ReduceSkirtSway => reduceSkirtSway.Value;
         internal static float JumpHeight => height.Value;
+        internal static KeyCode JumpKey => jumpKey.Value;
+        internal static KeyCode ReturnToCheckpointKey => returnToCheckpointKey.Value;
         internal static KeyCode PreviousDifficultyKey => previousDifficultyKey.Value;
         internal static KeyCode NextDifficultyKey => nextDifficultyKey.Value;
         internal static RaceDifficulty Difficulty => raceDifficulty.Value;
         internal static float RaceTopSpeed => Difficulty.Level().Kmh / 3.6f;
         internal static bool HideMobs => hideMobs.Value;
+        internal static bool ShowTutorial
+        {
+            get => showTutorial.Value;
+            set => showTutorial.Value = value;
+        }
 
         private static string CourseKey(Course course) =>
             course.Id + "_" + Difficulty.Level().Kmh.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -79,6 +87,8 @@ namespace CRC3D3.FieldJump
                 Config.Remove(Config.Bind(StreetRace.RaceId, obsoleteKey, "").Definition);
             hideMobs = Config.Bind(StreetRace.RaceId, "HideMobs", true,
                 "レース中だけフィールドのモブとメインメイド以外のNPCを非表示にする");
+            showTutorial = Config.Bind(StreetRace.RaceId, "ShowTutorial", true,
+                "次のレースの前に遊び方を表示する。一度読むと false になる");
             reduceSkirtSway = Config.Bind("Motion", "ReduceSkirtSway", true,
                 "ジャンプ中、ダッシュ中、乗車中にスカートの揺れを抑える");
             height = Config.Bind("Jump", "Height", 1.8f, new ConfigDescription(
@@ -155,6 +165,8 @@ namespace CRC3D3.FieldJump
             if (player != null && player.TryGetComponent<Jump>(out var jump) && jump.Race != null)
                 __result = false;
         }
+
+        internal static bool IgnoredRaceKeyDown(KeyCode key) => Input.GetKeyDown(key);
 
         [HarmonyPrefix, HarmonyPatch(typeof(CRC.InputManager), nameof(CRC.InputManager.GetKeyDown))]
         private static bool AllowWalkToggle(CRC.VirtualKeyCode virtualKeyCode)

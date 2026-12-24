@@ -10,8 +10,9 @@ namespace CRC3D3.FieldJump
     internal sealed partial class StreetRace : MonoBehaviour
     {
         internal const string RaceId = "KickboardRace";
+        private const float MashGuardSeconds = .5f;
 
-        private enum Phase { Countdown, Racing, Result }
+        private enum Phase { Briefing, Countdown, Racing, Result }
 
         private Course course;
         private PlayerMoveController player;
@@ -22,8 +23,9 @@ namespace CRC3D3.FieldJump
         private List<Maid> hiddenNpcs;
         private Phase phase;
         private Vector3 previous;
-        private float elapsed, split, offCourseTime, recoveredUntil;
+        private float elapsed, split, offCourseTime, recoveredUntil, tipUntil;
         private int last, target, passed, ticks;
+        private static int tip = -1;
         private string message;
         private ConfigEntry<int> record;
         private int previousBest;
@@ -32,7 +34,7 @@ namespace CRC3D3.FieldJump
         private GhostRun run, ghost;
         private string ghostPath;
         private GhostRider ghostRider;
-        internal bool Waiting => phase == Phase.Countdown;
+        internal bool Waiting => phase == Phase.Briefing || phase == Phase.Countdown;
         private int Countdown => Mathf.CeilToInt(3f - elapsed);
 
         internal void Begin(PlayerMoveController player, Jump jump, Course course)
@@ -103,13 +105,21 @@ namespace CRC3D3.FieldJump
                     HideNpcs();
                 if (ghost != null)
                     ghostRider = new GhostRider(player);
-                jump.Ride.Sound.Countdown();
+                if (!Plugin.ShowTutorial)
+                    StartCountdown();
             }
             catch (Exception ex)
             {
                 Debug.LogError("レースの準備に失敗しました。" + ex);
                 Result("コースを準備できませんでした");
             }
+        }
+
+        private void StartCountdown()
+        {
+            phase = Phase.Countdown;
+            elapsed = 0f;
+            jump.Ride.Sound.Countdown();
         }
 
         private void NextGate()
@@ -160,6 +170,16 @@ namespace CRC3D3.FieldJump
                     jump.Ride.Passenger?.maid.body0.PhysicsReset();
                 int count = Countdown;
                 elapsed += dt;
+                if (phase == Phase.Briefing)
+                {
+                    if (elapsed >= MashGuardSeconds && Plugin.IgnoredRaceKeyDown(KeyCode.E))
+                    {
+                        // 設定の保存で例外が出てもレースが始まるように、先にカウントダウンへ進める。
+                        StartCountdown();
+                        Plugin.ShowTutorial = false;
+                    }
+                    return;
+                }
                 if (Countdown > 0)
                 {
                     if (Countdown != count)
@@ -199,6 +219,8 @@ namespace CRC3D3.FieldJump
                 {
                     Recover();
                     recoveredUntil = elapsed + 1.2f;
+                    tipUntil = elapsed + 5f;
+                    tip = (tip + 1) % Tips.Length;
                 }
                 return;
             }

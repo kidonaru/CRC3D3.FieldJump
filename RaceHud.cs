@@ -11,6 +11,13 @@ namespace CRC3D3.FieldJump
         private static readonly Color Blue = new Color(.18f, .85f, 1f);
         private static readonly Color Amber = new Color(1f, .58f, .2f);
         private static readonly Color Slate = new Color(.09f, .16f, .23f);
+        private static readonly string[] Tips =
+        {
+            "急カーブの手前では W を離して減速しましょう",
+            "赤い矢印の区間に入る前に S でブレーキをかけましょう",
+            "空中で W を離して A か D を押すと、着地からドリフトで曲がれます",
+            "上り坂の頂上は勢いがあると飛び出します。手前で減速しましょう"
+        };
         private GUIStyle label;
         private float scale;
 
@@ -67,6 +74,8 @@ namespace CRC3D3.FieldJump
                     Text(-260, 35, 520, 48, message, 20, Color.white);
                 }
             }
+            else if (phase == Phase.Briefing)
+                Tutorial();
             else if (Waiting)
             {
                 int count = Countdown;
@@ -80,6 +89,32 @@ namespace CRC3D3.FieldJump
                 DrawMap();
                 Running();
             }
+        }
+
+        private void Tutorial()
+        {
+            var controls = new (string Key, string Action)[]
+            {
+                ("W", "加速。カメラを回すと曲がる"),
+                ("S", "ブレーキ"),
+                ("左 Shift", GameMain.ConfigManager.game.DefaultMoveRun ? "押している間だけ低速走行" : "押している間だけ高速走行"),
+                (Plugin.JumpKey.ToString(), "ジャンプ。空中でもう一度押すと二段ジャンプ"),
+                (Plugin.ReturnToCheckpointKey.ToString(), "直前のゲートに戻る")
+            };
+            float bottom = 157 + controls.Length * 39;
+            Panel(-300, 36, 600, 50, Blue);
+            Text(-300, 36, 600, 50, "レースの遊び方", 25, Navy);
+            Bar(-300, 91, 600, bottom + 6, Navy);
+            Text(-284, 103, 568, 42, $"矢印に沿って、{course.GateCount} か所のゲートを順番に通ります", 18, Color.white);
+            for (int i = 0; i < controls.Length; i++)
+            {
+                float row = 151 + i * 39;
+                Bar(-284, row, 160, 34, Slate);
+                Text(-284, row, 160, 34, controls[i].Key, 16, Lime);
+                Text(-108, row, 392, 34, controls[i].Action, 17, Color.white, TextAnchor.MiddleLeft);
+            }
+            Text(-284, bottom, 568, 36, "赤い矢印の区間は、手前で減速しないと曲がりきれません", 17, Amber);
+            Text(-284, bottom + 42, 568, 40, "E でカウントダウン開始", 20, Lime);
         }
 
         private void Running()
@@ -150,6 +185,12 @@ namespace CRC3D3.FieldJump
                 float x = (screen.x - Screen.width * .5f) / scale;
                 Panel(x - 41, y - 25, 82, 25, Lime);
                 Text(x - 41, y - 25, 82, 25, finish ? "ゴール" : $"CP {passed + 1:00}", 16, Navy);
+            }
+
+            if (elapsed < tipUntil)
+            {
+                Panel(-280, 150, 560, 34, Navy);
+                Text(-280, 150, 560, 34, Tips[tip], 16, Color.white);
             }
         }
 

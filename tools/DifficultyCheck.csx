@@ -130,6 +130,8 @@ public static class DifficultyCheck
         if (current == null)
             yield break;
         race = Traverse.Create(current);
+        if (Phase == "Briefing")
+            race.Method("StartCountdown").GetValue();
         yield return null;
         Check(!GuideShown, $"{Names[level]} でレースが始まるとキーガイドが消える");
         Check(Mathf.Abs(RaceTopKmh - Kmh[level]) < .01f && Mathf.Abs(RideTopKmh - Kmh[level]) < .01f,
