@@ -262,10 +262,11 @@ namespace CRC3D3.FieldJump
         {
             foreach (var part in Object.FindObjectsOfType<MeshRenderer>())
             {
-                if (!part.enabled || !(part.name.Contains("Tree") || part.name.Contains("_AtC")))
+                bool foliage = part.name.Contains("Tree") || part.name.Contains("_AtC");
+                if (!part.enabled || !(foliage || part.name.Contains("_Bill")))
                     continue;
                 var bounds = part.bounds;
-                var inside = Array.FindAll(trees, t => bounds.Contains(t.At));
+                var inside = Array.FindAll(trees, t => (foliage || t.Planter) && bounds.Contains(t.At));
                 if (inside.Length == 0)
                     continue;
                 if (Mathf.Max(bounds.size.x, bounds.size.z) > MaxSingleTreeWidth)

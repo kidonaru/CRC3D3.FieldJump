@@ -48,6 +48,7 @@ namespace CRC3D3.FieldJump
         {
             public Vector3 At { get; private set; }
             public float Width { get; private set; } = 4f;
+            public bool Planter { get; private set; }
         }
 
         public string Name { get; private set; }
