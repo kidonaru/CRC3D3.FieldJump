@@ -12,6 +12,8 @@ namespace CRC3D3.FieldJump
         internal const string RaceId = "KickboardRace";
         private const float MashGuardSeconds = .5f;
         private const float DashWindowStart = 1f;
+        private const float JumpVoiceDelay = .25f;
+        private const float RankSettleSeconds = 1f;
 
         private enum Phase { Briefing, Countdown, Racing, Result }
 
@@ -36,6 +38,9 @@ namespace CRC3D3.FieldJump
         private string ghostPath;
         private GhostRider ghostRider;
         private float? revSince;
+        private readonly RaceVoice voice = new RaceVoice();
+        private float airTime, rankTime;
+        private int settledRank;
         internal bool Waiting => phase == Phase.Briefing || phase == Phase.Countdown;
         private int Countdown => Mathf.CeilToInt(3f - elapsed);
         internal bool Revving => phase == Phase.Countdown && revSince.HasValue;
@@ -126,6 +131,25 @@ namespace CRC3D3.FieldJump
             phase = Phase.Countdown;
             elapsed = 0f;
             jump.Ride.Sound.Countdown();
+            Say(RaceScene.Start);
+        }
+
+        internal void Say(RaceScene scene) => voice.Say(jump.Ride.Passenger?.maid, scene);
+
+        private void WatchRace(float dt)
+        {
+            float before = airTime;
+            airTime = jump.InFlight ? airTime + dt : 0f;
+            if (before < JumpVoiceDelay && airTime >= JumpVoiceDelay)
+                Say(RaceScene.Jump);
+
+            int rank = Rank();
+            rankTime = rank == settledRank ? 0f : rankTime + dt;
+            if (rankTime < RankSettleSeconds)
+                return;
+            Say(rank < settledRank ? RaceScene.Passed : RaceScene.Overtaken);
+            settledRank = rank;
+            rankTime = 0f;
         }
 
         private void NextGate()
@@ -143,8 +167,10 @@ namespace CRC3D3.FieldJump
 
         internal void Recover()
         {
-            if (phase == Phase.Racing)
-                Place();
+            if (phase != Phase.Racing)
+                return;
+            Place();
+            Say(RaceScene.Recover);
         }
 
         internal void Retire()
@@ -200,6 +226,7 @@ namespace CRC3D3.FieldJump
                 jump.Ride.RaceMotion.Speed = DashSpeed(revSince);
                 foreach (var opponent in opponents)
                     opponent.Launch();
+                settledRank = Rank();
                 return;
             }
 
@@ -209,6 +236,7 @@ namespace CRC3D3.FieldJump
                 opponent.Draw();
             if (phase == Phase.Result)
                 return;
+            WatchRace(dt);
             if (ghostRider != null)
             {
                 if (ghost.TryPose(elapsed, out var frame))
@@ -262,6 +290,7 @@ namespace CRC3D3.FieldJump
             foreach (var opponent in standings)
                 if (opponent.Finish < split)
                     place++;
+            Say(place == 1 ? RaceScene.Win : RaceScene.Lose);
             if (previousBest == 0 || finishMs < previousBest)
             {
                 try { record.Value = finishMs; }

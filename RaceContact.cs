@@ -5,6 +5,7 @@ namespace CRC3D3.FieldJump
 {
     internal sealed partial class StreetRace
     {
+        private const float BumpVelocityChange = 2f;
         private readonly RaycastHit[] obstacles = new RaycastHit[16];
 
         private bool Obstacle(Vector3 position, Vector3 offset, out Vector3 normal, out float travel)
@@ -67,7 +68,10 @@ namespace CRC3D3.FieldJump
                     var forward = transform.forward;
                     delta -= forward * Mathf.Clamp(Vector3.Dot(delta, forward), 0f, Scooter.Extension);
                 }
+                var before = jump.Ride.RaceMotion.Velocity;
                 var separation = Contact(delta, ref jump.Ride.RaceMotion, ref a.Motion);
+                if ((jump.Ride.RaceMotion.Velocity - before).magnitude > BumpVelocityChange)
+                    Say(RaceScene.Bump);
                 if (separation != Vector3.zero)
                 {
                     push += separation;

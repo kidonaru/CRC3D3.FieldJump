@@ -11,6 +11,8 @@ namespace CRC3D3.FieldJump
         internal float TopSpeed => Racing ? Plugin.RaceTopSpeed : RideMotion.FieldTopSpeed;
         internal float TurnLimitSpeed => Racing ? RideMotion.RaceTurnLimit : RideMotion.FieldTopSpeed;
         private const float MaxGroundStep = 0.3f;
+        private const float BumpVoiceImpact = 8f;
+        private const float DriftVoiceSeconds = 1f;
         private const float ViewDistance = 5.5f;
         internal const float ViewPitch = 12f;
         internal float ViewTilt { get; private set; }
@@ -18,6 +20,7 @@ namespace CRC3D3.FieldJump
         internal RideSound Sound { get; }
         private Vector3 travel;
         private float motorSpeed;
+        private float driftTime;
         private readonly PlayerMoveController player;
         private readonly Jump jump;
         private readonly CameraMain camera;
@@ -106,6 +109,7 @@ namespace CRC3D3.FieldJump
         {
             motion.Speed = 0f;
             motion.Rebounding = false;
+            driftTime = 0f;
             wall = null;
             motion.TravelYaw = player.transform.eulerAngles.y;
             player.transform.position = ground;
@@ -176,6 +180,16 @@ namespace CRC3D3.FieldJump
             var delta = player.transform.position - origin;
             var local = player.transform.InverseTransformDirection(delta);
             travel += local;
+            if (airborne || wall != null)
+                driftTime = 0f;
+            else if (Mathf.Abs(local.x) >= RideMotion.DriftStartSpeed * dt)
+                driftTime += dt;
+            else
+            {
+                if (driftTime >= DriftVoiceSeconds)
+                    jump.Race?.Say(RaceScene.Drift);
+                driftTime = 0f;
+            }
             motorSpeed = airborne || input != Vector2.zero ? Mathf.Abs(motion.Speed) : 0f;
             scooter.Animate(local.z, motion.Steer);
             return Mathf.Abs(motion.Speed);
@@ -209,6 +223,9 @@ namespace CRC3D3.FieldJump
             float impact = -Vector3.Dot(moveDirection, normal) * motion.Speed;
             if (impact <= 0f)
                 return;
+            driftTime = 0f;
+            if (impact >= BumpVoiceImpact)
+                jump.Race?.Say(RaceScene.Bump);
 
             var tangent = Vector3.Cross(Vector3.up, normal);
             float along = Vector3.Dot(moveDirection, tangent);

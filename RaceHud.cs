@@ -127,17 +127,11 @@ namespace CRC3D3.FieldJump
             var view = player.Camera.transform.forward;
             float angle = Vector3.SignedAngle(Vector3.ProjectOnPlane(view, Vector3.up),
                 Vector3.ProjectOnPlane(delta, Vector3.up), Vector3.up);
-            int rank = 1;
-            float progress = course.Progress(transform.position, last, target, out _);
-            foreach (var opponent in opponents)
-                if (opponent.Finish > 0f || opponent.Gate > target ||
-                    (opponent.Gate == target && opponent.ProgressIndex > progress))
-                    rank++;
 
             Panel(-246, 23, 94, 60, Blue);
             Panel(-148, 23, 214, 60, Navy);
             Panel(70, 23, 176, 60, Navy);
-            Text(-243, 22, 53, 60, rank.ToString(), 38, Navy);
+            Text(-243, 22, 53, 60, Rank().ToString(), 38, Navy);
             Text(-196, 30, 39, 45, $"/ {opponents.Count + 1}", 19, Navy);
 
             bool finish = target == course.Route.Length - 1;
@@ -195,6 +189,17 @@ namespace CRC3D3.FieldJump
                 Panel(-280, 150, 560, 34, Navy);
                 Text(-280, 150, 560, 34, Tips[tip], 16, Color.white);
             }
+        }
+
+        private int Rank()
+        {
+            int rank = 1;
+            float progress = course.Progress(transform.position, last, target, out _);
+            foreach (var opponent in opponents)
+                if (opponent.Finish > 0f || opponent.Gate > target ||
+                    (opponent.Gate == target && opponent.ProgressIndex > progress))
+                    rank++;
+            return rank;
         }
 
         private void Results()
