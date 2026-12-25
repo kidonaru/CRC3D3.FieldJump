@@ -168,6 +168,21 @@ namespace CRC3D3.FieldJump
 
         internal static bool IgnoredRaceKeyDown(KeyCode key) => Input.GetKeyDown(key);
 
+        [HarmonyPostfix, HarmonyPatch(typeof(PlayerInput), nameof(PlayerInput.ProcessInput))]
+        private static void ThrottleWithShift(PlayerInput __instance, bool __result, ref Vector2 ___m_Movement,
+            ref bool ___m_HasMoveDirection, ref bool ___m_Dash)
+        {
+            if (!__result || __instance.currentMode != PlayerInput.Mode.Move || ___m_Movement.y != 0f ||
+                !Scourt.Utility.InputUtility.GetKey(KeyCode.LeftShift) || Scourt.Utility.InputUtility.GetKey(KeyCode.S))
+                return;
+            var player = PlayerMoveController.Instance;
+            if (player == null || !player.TryGetComponent<Jump>(out var jump) || jump.Ride == null)
+                return;
+            ___m_Movement.y = 1f;
+            ___m_HasMoveDirection = true;
+            ___m_Dash = !GameMain.ConfigManager.game.DefaultMoveRun;
+        }
+
         [HarmonyPrefix, HarmonyPatch(typeof(CRC.InputManager), nameof(CRC.InputManager.GetKeyDown))]
         private static bool AllowWalkToggle(CRC.VirtualKeyCode virtualKeyCode)
         {
