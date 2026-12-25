@@ -38,7 +38,7 @@ namespace CRC3D3.FieldJump
         private string ghostPath;
         private GhostRider ghostRider;
         private float? revSince;
-        private readonly RaceVoice voice = new RaceVoice();
+        private RaceVoice voice;
         private float airTime, rankTime;
         private int settledRank;
         internal bool Waiting => phase == Phase.Briefing || phase == Phase.Countdown;
@@ -60,6 +60,7 @@ namespace CRC3D3.FieldJump
             }
             try
             {
+                voice = new RaceVoice();
                 record = Plugin.PersonalBestTimeMs(course);
                 previousBest = record.Value;
                 run = new GhostRun { SplitsMs = new int[course.GateCount] };
@@ -193,6 +194,7 @@ namespace CRC3D3.FieldJump
 
             float dt = Time.deltaTime;
             models.Pulse(Time.time);
+            voice.Update();
             if (Waiting)
             {
                 foreach (var opponent in opponents)

@@ -67,6 +67,7 @@ namespace CRC3D3.FieldJump
         {
             Log = Logger;
             records = new ConfigFile(System.IO.Path.Combine(Paths.ConfigPath, "FieldJump", "records.cfg"), false);
+            RaceVoice.LoadSettings();
             jumpKey = Config.Bind("Input", "Jump", KeyCode.Space, "フィールドでジャンプするキー");
             rideKey = Config.Bind("Input", "Ride", KeyCode.B, "フィールドで電動キックボードに乗り降りするキー");
             passengerKey = Config.Bind("Input", "Passenger", KeyCode.Q, "同行メイドをキックボードの後ろに乗せる・降ろすキー");
