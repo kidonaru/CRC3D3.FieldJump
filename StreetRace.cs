@@ -350,12 +350,13 @@ namespace CRC3D3.FieldJump
                 course = race.course;
                 Gate = course.NextGate(0);
                 ColorIndex = index;
-                (lane, turnIn, pace, revAt) = index switch
+                (lane, turnIn, pace) = index switch
                 {
-                    0 => (-1.3f, .4f, 1f, 1.2f),
-                    1 => (1.3f, .24f, .92f, 1.6f),
-                    _ => (2.43f, .23f, .84f, 2.2f)
+                    0 => (-1.3f, .4f, 1f),
+                    1 => (1.3f, .24f, .92f),
+                    _ => (2.43f, .23f, .84f)
                 };
+                revAt = DashWindowStart + UnityEngine.Random.value;
                 yaw = Quaternion.LookRotation(course.StartDirection).eulerAngles.y;
                 Position = course.StartPoint + Vector3.Cross(Vector3.up, course.StartDirection) * (lane * .92f);
                 ground = Position.y;

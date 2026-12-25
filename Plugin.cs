@@ -172,8 +172,9 @@ namespace CRC3D3.FieldJump
         private static void ThrottleWithShift(PlayerInput __instance, bool __result, ref Vector2 ___m_Movement,
             ref bool ___m_HasMoveDirection, ref bool ___m_Dash)
         {
-            if (!__result || __instance.currentMode != PlayerInput.Mode.Move || ___m_Movement.y != 0f ||
-                !Scourt.Utility.InputUtility.GetKey(KeyCode.LeftShift) || Scourt.Utility.InputUtility.GetKey(KeyCode.S))
+            if (!__result || __instance.currentMode != PlayerInput.Mode.Move || ___m_Movement != Vector2.zero ||
+                !Scourt.Utility.InputUtility.GetKey(KeyCode.LeftShift) ||
+                Scourt.Utility.InputUtility.GetKey(KeyCode.S) || Scourt.Utility.InputUtility.GetKey(KeyCode.A))
                 return;
             var player = PlayerMoveController.Instance;
             if (player == null || !player.TryGetComponent<Jump>(out var jump) || jump.Ride == null)

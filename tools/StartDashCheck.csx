@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using CrcMove.Controller;
@@ -15,7 +16,7 @@ public static class StartDashCheck
     private static Component jump;
     private static object course;
     private static float startSpeed, distance, wheelTurn, crouch;
-    private static float[] rivals;
+    private static readonly List<float[]> rivals = new List<float[]>();
     private static int slipFrames, quietFrames;
 
     public static void Hold(KeyCode __0, ref bool __result)
@@ -47,7 +48,6 @@ public static class StartDashCheck
         var origin = p.transform.position;
         startSpeed = -1f;
         wheelTurn = crouch = 0f;
-        rivals = null;
         slipFrames = quietFrames = 0;
         int startFrame = 0;
         var scooter = p.transform.Find("Scooter");
@@ -104,7 +104,7 @@ public static class StartDashCheck
                     Check(false, $"カウントダウンの長さが {time:F2} 秒");
             }
             if (frame == startFrame + 30)
-                rivals = opponents.Select((o, i) => Vector3.Distance(o.Field<Vector3>("Position").Value, grid[i])).ToArray();
+                rivals.Add(opponents.Select((o, i) => Vector3.Distance(o.Field<Vector3>("Position").Value, grid[i])).ToArray());
             if (ShotPath != "" && frame == startFrame + 20)
                 ScreenCapture.CaptureScreenshot(ShotPath);
             if (frame >= startFrame + Mathf.RoundToInt(RunSeconds / Step))
@@ -145,6 +145,7 @@ public static class StartDashCheck
         string shot = ShotPath;
         ShotPath = "";
         Result = "";
+        rivals.Clear();
         try
         {
             var h = new Harmony(Id);
@@ -157,9 +158,6 @@ public static class StartDashCheck
             Check(startSpeed == 0f && normal > 5f, $"Shift を押さなければ通常の発進（{startSpeed:F2} m/s、2 秒で {normal:F1} m）");
             Check(wheelTurn < 1f && Mathf.Abs(crouch) < .03f && slipFrames == 0,
                 $"Shift を押さなければ空回りしない（後輪 {wheelTurn:F0} 度、腰の沈み {crouch * 100f:F1} cm、滑り音 {slipFrames} フレーム）");
-            var expected = new[] { 10.5f, 9f, 6.75f };
-            Check(rivals.Length > 0 && rivals.Select((d, i) => Mathf.Abs(d - expected[i]) < .6f).All(near => near),
-                $"対戦メイドが枠ごとの初速で飛び出す（0.5 秒で {string.Join("、", rivals.Select(d => d.ToString("F1")))} m、期待 10.5、9.0、6.8）");
             yield return Launch(p, .5f);
             Check(startSpeed == 0f && Mathf.Abs(distance - normal) < 1f, $"「3」から押しっぱなしは通常の発進（{startSpeed:F2} m/s、{distance:F1} m）");
             Check(wheelTurn > 1000f && crouch > .04f && crouch < .1f && slipFrames > 100 && quietFrames > 20,
@@ -183,6 +181,11 @@ public static class StartDashCheck
             Check(Mathf.Abs(startSpeed - 12.5f) < .3f, $"早押しを離して押し直すと発動（{startSpeed:F2} m/s）");
             yield return Launch(p, .5f);
             Check(startSpeed == 0f && Mathf.Abs(distance - normal) < 1f, $"前のレースの発動を持ち越さない（{startSpeed:F2} m/s）");
+            var launches = rivals.SelectMany(r => r).ToArray();
+            Check(launches.Length > 0 && launches.All(d => d > 7.1f && d < 11.7f),
+                $"対戦メイドが初速 45～72 km/h で飛び出す（0.5 秒で {launches.Min():F1}～{launches.Max():F1} m、期待 7.5～11.3）");
+            Check(Enumerable.Range(0, rivals[0].Length).All(i => rivals.Max(r => r[i]) - rivals.Min(r => r[i]) > .5f),
+                "対戦メイドの飛び出しがレースごとに変わる " + string.Join(" / ", rivals.Select(r => string.Join("、", r.Select(d => d.ToString("F1"))))));
             Result += "完了";
         }
         finally

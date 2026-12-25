@@ -6,7 +6,6 @@ public static class RideCheck
 {
     private const string Id = "FieldJump.RideCheck";
     private static KeyCode press, throttle, turn;
-    private static bool defaultRun;
     public static string Result = "";
 
     public static void Down(KeyCode __0, ref bool __result)
@@ -182,7 +181,8 @@ public static class RideCheck
             press = KeyCode.Q;
         yield return wait;
         throttle = KeyCode.W;
-        GameMain.ConfigManager.game.DefaultMoveRun = true;
+        if (!GameMain.ConfigManager.game.DefaultMoveRun)
+            turn = KeyCode.LeftShift;
         for (int i = 0; i < 350; i++) yield return wait;
         float from = p.transform.position.z;
         for (int i = 0; i < 30; i++) yield return wait;
@@ -259,7 +259,8 @@ public static class RideCheck
         yield return wait;
         yield return wait;
         throttle = KeyCode.W;
-        GameMain.ConfigManager.game.DefaultMoveRun = true;
+        if (!GameMain.ConfigManager.game.DefaultMoveRun)
+            turn = KeyCode.LeftShift;
     }
 
     private static System.Collections.IEnumerator CheckWall(PlayerMoveController p, ChaserMoveController follower,
@@ -404,7 +405,6 @@ public static class RideCheck
             yield return CheckDrift(p, follower, ramp, wait);
             yield return CheckWall(p, follower, surface, wait);
             yield return CheckRamp(p, follower, ramp, wait);
-            GameMain.ConfigManager.game.DefaultMoveRun = defaultRun;
             ramp.size = new Vector3(8f, 1f, 12f);
             surface.transform.rotation = Quaternion.Euler(-14f, 0f, 0f);
             if (follower != null)
@@ -471,7 +471,6 @@ public static class RideCheck
             yield return StartDash(p, follower, center + new Vector3(0f, -1f, -38f), 0f, wait);
             for (int i = 0; i < 200 && p.transform.position.z < center.z + 1.6f; i++) yield return wait;
             throttle = turn = KeyCode.None;
-            GameMain.ConfigManager.game.DefaultMoveRun = defaultRun;
             Check(p.transform.position.z >= center.z + 1.6f && p.transform.position.y > center.y + 0.7f,
                 "ダッシュで階段を引っかからずに上り切る");
         }
@@ -558,7 +557,6 @@ public static class RideCheck
         var companion = follower == null ? Vector3.zero : follower.transform.position;
         var facing = follower == null ? Quaternion.identity : follower.transform.rotation;
         var dt = UnityEngine.Time.captureDeltaTime;
-        defaultRun = GameMain.ConfigManager.game.DefaultMoveRun;
         Result = "";
         try
         {
@@ -717,7 +715,6 @@ public static class RideCheck
         {
             Harmony.UnpatchID(Id);
             throttle = turn = press = KeyCode.None;
-            GameMain.ConfigManager.game.DefaultMoveRun = defaultRun;
             UnityEngine.Time.captureDeltaTime = dt;
             p.StopMovementImmediately();
             p.SetPos(origin);

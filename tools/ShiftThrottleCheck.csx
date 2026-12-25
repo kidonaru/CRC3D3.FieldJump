@@ -10,7 +10,7 @@ public static class ShiftThrottleCheck
     private const int RunFrames = 75;
     private static readonly HashSet<KeyCode> held = new HashSet<KeyCode>();
     private static KeyCode press;
-    private static float speed;
+    private static float speed, heading;
     public static string Result = "";
 
     public static void Down(KeyCode __0, ref bool __result)
@@ -43,8 +43,8 @@ public static class ShiftThrottleCheck
             AccessTools.Method(p.GetComponent("Jump").GetType(), "Dismount").Invoke(p.GetComponent("Jump"), null);
         p.StopMovementImmediately();
         p.SetPos(start);
-        p.SetRotation(Quaternion.Euler(0f, 29f, 0f));
-        p.Camera.aroundAngle = new Vector2(29f, 5f);
+        p.SetRotation(Quaternion.Euler(0f, 0f, 0f));
+        p.Camera.aroundAngle = new Vector2(0f, 5f);
         for (int i = 0; i < 5; i++) yield return null;
         if (riding)
         {
@@ -62,6 +62,7 @@ public static class ShiftThrottleCheck
             path.Add(p.transform.position - start);
         }
         speed = riding && Ride(p).GetValue() != null ? Ride(p).Property<float>("SignedSpeed").Value : 0f;
+        heading = Mathf.DeltaAngle(0f, p.transform.eulerAngles.y);
         held.Clear();
     }
 
@@ -82,7 +83,7 @@ public static class ShiftThrottleCheck
         var dt = UnityEngine.Time.captureDeltaTime;
         var game = GameMain.ConfigManager.game;
         bool defaultRun = game.DefaultMoveRun;
-        var start = new Vector3(-34.937f, -1f, -121.265f);
+        var start = new Vector3(-276f, 0f, -60f);
         const KeyCode W = KeyCode.W, S = KeyCode.S, A = KeyCode.A, D = KeyCode.D, Shift = KeyCode.LeftShift;
         Result = "";
         try
@@ -107,10 +108,12 @@ public static class ShiftThrottleCheck
             game.DefaultMoveRun = false;
             foreach (var side in new[] { A, D })
             {
+                float sign = side == A ? -1f : 1f;
                 yield return Run(p, start, true, with, new[] { W, Shift, side });
-                yield return Run(p, start, true, without, new[] { Shift, side });
-                Check(with.Last().magnitude > 3f && Gap(with, without) < .1f,
-                    $"Shift+{side} で W+Shift+{side} と同じ走り（最大のずれ {Gap(with, without):F3} m）");
+                Check(Mathf.Abs(heading - sign * 45f) < 3f, $"W+Shift+{side} で斜め前を向く（{heading:F0} 度）");
+                yield return Run(p, start, true, without, new[] { Shift }, new[] { Shift, side });
+                Check(Mathf.Abs(heading - sign * 90f) < 3f && speed > 5f,
+                    $"Shift で加速中に {side} を押すと真横を向く（{heading:F0} 度、{speed:F1} m/s）");
             }
             yield return Run(p, start, true, with, new[] { W, Shift }, new[] { S });
             float braked = speed;
