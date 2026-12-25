@@ -34,7 +34,6 @@ namespace CRC3D3.FieldJump
         internal static bool ReduceSkirtSway => reduceSkirtSway.Value;
         internal static float JumpHeight => height.Value;
         internal static KeyCode JumpKey => jumpKey.Value;
-        internal static KeyCode ReturnToCheckpointKey => returnToCheckpointKey.Value;
         internal static KeyCode PreviousDifficultyKey => previousDifficultyKey.Value;
         internal static KeyCode NextDifficultyKey => nextDifficultyKey.Value;
         internal static RaceDifficulty Difficulty => raceDifficulty.Value;

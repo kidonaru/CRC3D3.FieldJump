@@ -99,8 +99,7 @@ namespace CRC3D3.FieldJump
                 ("W", "前に進む。マウスで視点を回すと曲がる"),
                 ("左 Shift + W", "「2」の直後から押し続けるとスタートダッシュ"),
                 ("左 Shift", GameMain.ConfigManager.game.DefaultMoveRun ? "W と同時に押している間だけ低速走行" : "W と同時に押している間だけ高速走行"),
-                (Plugin.JumpKey.ToString(), "ジャンプ。空中でもう一度押すと二段ジャンプ"),
-                (Plugin.ReturnToCheckpointKey.ToString(), "直前のゲートに戻る")
+                (Plugin.JumpKey.ToString(), "ジャンプ。空中でもう一度押すと二段ジャンプ")
             };
             float bottom = 157 + controls.Length * 39;
             Panel(-300, 36, 600, 50, Blue);
