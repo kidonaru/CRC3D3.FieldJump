@@ -11,7 +11,7 @@ namespace CRC3D3.FieldJump
     {
         internal const string RaceId = "KickboardRace";
         private const float MashGuardSeconds = .5f;
-        private const float DashWindowStart = 2f;
+        private const float DashWindowStart = 1f;
 
         private enum Phase { Briefing, Countdown, Racing, Result }
 
@@ -35,10 +35,14 @@ namespace CRC3D3.FieldJump
         private GhostRun run, ghost;
         private string ghostPath;
         private GhostRider ghostRider;
-        private float? forwardSince;
+        private float? revSince;
         internal bool Waiting => phase == Phase.Briefing || phase == Phase.Countdown;
         private int Countdown => Mathf.CeilToInt(3f - elapsed);
-        private bool StartDash => forwardSince >= DashWindowStart;
+        private bool StartDash => DashSpeed(revSince) > 0f;
+        internal bool Revving => phase == Phase.Countdown && revSince.HasValue;
+
+        private static float DashSpeed(float? pressedAt) =>
+            pressedAt >= DashWindowStart ? Mathf.Lerp(20f, 5f, (pressedAt.Value - DashWindowStart) / 2f) : 0f;
 
         internal void Begin(PlayerMoveController player, Jump jump, Course course)
         {
@@ -183,7 +187,7 @@ namespace CRC3D3.FieldJump
                     }
                     return;
                 }
-                forwardSince = player.playerInput.MoveInput.y > 0f ? forwardSince ?? elapsed : (float?)null;
+                revSince = Scourt.Utility.InputUtility.GetKey(KeyCode.LeftShift) ? revSince ?? elapsed : (float?)null;
                 if (Countdown > 0)
                 {
                     if (Countdown != count)
@@ -193,11 +197,9 @@ namespace CRC3D3.FieldJump
                 phase = Phase.Racing;
                 elapsed = 0f;
                 jump.Ride.Sound.RaceStart();
-                if (StartDash)
-                {
-                    jump.Ride.RaceMotion.Speed = Mathf.Lerp(5f, 20f, forwardSince.Value - DashWindowStart);
-                    jump.Ride.Sound.StartDash();
-                }
+                jump.Ride.RaceMotion.Speed = DashSpeed(revSince);
+                foreach (var opponent in opponents)
+                    opponent.Launch();
                 return;
             }
 
@@ -333,7 +335,7 @@ namespace CRC3D3.FieldJump
             internal float Finish;
             internal bool Retired => Rider == null;
             internal float ProgressIndex { get; private set; }
-            private readonly float lane, turnIn, pace;
+            private readonly float lane, turnIn, pace, revAt;
             private readonly StreetRace race;
             private readonly Course course;
             private int next = 1, lastGate;
@@ -348,12 +350,13 @@ namespace CRC3D3.FieldJump
                 course = race.course;
                 Gate = course.NextGate(0);
                 ColorIndex = index;
-                (lane, turnIn, pace) = index switch
+                (lane, turnIn, pace, revAt) = index switch
                 {
-                    0 => (-1.3f, .4f, 1f),
-                    1 => (1.3f, .24f, .92f),
-                    _ => (2.43f, .23f, .84f)
+                    0 => (-1.3f, .4f, 1f, 1.2f),
+                    1 => (1.3f, .24f, .92f, 1.6f),
+                    _ => (2.43f, .23f, .84f, 2.2f)
                 };
+                yaw = Quaternion.LookRotation(course.StartDirection).eulerAngles.y;
                 Position = course.StartPoint + Vector3.Cross(Vector3.up, course.StartDirection) * (lane * .92f);
                 ground = Position.y;
                 Aim();
@@ -361,6 +364,8 @@ namespace CRC3D3.FieldJump
             }
 
             internal Opponent CopyForPrediction() => (Opponent)MemberwiseClone();
+
+            internal void Launch() => Motion = new RideMotion { TravelYaw = yaw, Speed = DashSpeed(revAt) };
 
             private void Aim()
             {
@@ -553,7 +558,8 @@ namespace CRC3D3.FieldJump
                     return;
                 }
                 float pitch = airborne ? 0f : -Mathf.Atan(slope) * Mathf.Rad2Deg;
-                Rider.Move(Position, Quaternion.Euler(pitch, yaw, 0f), Motion, Mathf.Clamp01((Position.y - ground) / 2f));
+                Rider.Move(Position, Quaternion.Euler(pitch, yaw, 0f), Motion, Mathf.Clamp01((Position.y - ground) / 2f),
+                    race.phase == Phase.Countdown && race.elapsed >= revAt);
             }
         }
 

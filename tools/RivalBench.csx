@@ -61,7 +61,11 @@ public static class RivalBench
         var type = opponents.GetType().GetGenericArguments()[0];
         var copies = (System.Collections.IList)System.Activator.CreateInstance(typeof(List<>).MakeGenericType(type));
         foreach (var o in opponents)
-            copies.Add(AccessTools.Method(type, "CopyForPrediction").Invoke(o, null));
+        {
+            var copy = AccessTools.Method(type, "CopyForPrediction").Invoke(o, null);
+            AccessTools.Method(type, "Launch").Invoke(copy, null);
+            copies.Add(copy);
+        }
         var h = new Harmony(Id);
         h.Patch(AccessTools.Method(type, "Recover"), new HarmonyMethod(typeof(RivalBench).GetMethod("RecoverPrefix")));
         h.Patch(AccessTools.Method(type, "Step"), null, new HarmonyMethod(typeof(RivalBench).GetMethod("StepPostfix")));

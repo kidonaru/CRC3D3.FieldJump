@@ -73,7 +73,6 @@ namespace CRC3D3.FieldJump
 
         internal void Countdown() => PlayRace(countdownClip);
         internal void RaceStart() => PlayRace(startClip);
-        internal void StartDash() => skidStart.Play();
         internal void Checkpoint() => PlayRace(checkpointClip);
         internal void Goal() => PlayRace(goalClip);
 

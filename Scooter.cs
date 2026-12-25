@@ -10,8 +10,10 @@ namespace CRC3D3.FieldJump
         private static readonly Material paint;
         private const float RearZ = -.49f;
         internal const float Extension = .494f;
+        internal const float WheelspinSpeed = 20f;
         private static readonly Mesh body, fork, wheel, tandemBody;
         private readonly Transform steering, front, rear;
+        private float crouch;
         internal Transform Root { get; }
         internal float Downhill { get; private set; }
         internal float Pitch { get; private set; }
@@ -143,8 +145,19 @@ namespace CRC3D3.FieldJump
         internal void Animate(float distance, float steer)
         {
             steering.localRotation = Quaternion.Euler(0, steer * 14f, 0);
-            front.localRotation = rear.localRotation *= Quaternion.Euler(distance / Radius * Mathf.Rad2Deg, 0, 0);
+            SpinRear(distance);
+            front.localRotation = rear.localRotation;
         }
+
+        internal float Rev(bool revving)
+        {
+            if (revving)
+                SpinRear(WheelspinSpeed * Time.deltaTime);
+            return crouch = Mathf.MoveTowards(crouch, revving ? .5f : 0f, 3f * Time.deltaTime);
+        }
+
+        private void SpinRear(float distance) =>
+            rear.localRotation *= Quaternion.Euler(distance / Radius * Mathf.Rad2Deg, 0, 0);
 
         internal void Destroy()
         {

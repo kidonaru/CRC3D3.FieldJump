@@ -240,6 +240,10 @@ namespace CRC3D3.FieldJump
             }
             float ratio = Mathf.Clamp01(motion.Speed / TopSpeed);
             var velocity = Time.deltaTime > 0f ? travel / Time.deltaTime : Vector3.zero;
+            bool revving = Racing && jump.Race.Revving && Time.deltaTime > 0f;
+            if (revving)
+                velocity.x = motorSpeed = Scooter.WheelspinSpeed;
+            bend = Mathf.Max(bend, scooter.Rev(revving));
             Sound.Update(velocity, floor != null, motorSpeed, motion.Steer, TopSpeed);
             travel = Vector3.zero;
             motorSpeed = 0f;

@@ -59,7 +59,7 @@ namespace CRC3D3.FieldJump
             }
         }
 
-        internal void Move(Vector3 position, Quaternion rotation, RideMotion motion, float tuck)
+        internal void Move(Vector3 position, Quaternion rotation, RideMotion motion, float tuck, bool revving)
         {
             var root = pose.Root;
             if (rider == null || root == null || rider.body0 == null || rider.body0.m_trBones != root)
@@ -85,7 +85,7 @@ namespace CRC3D3.FieldJump
             float speed = Mathf.Clamp01(motion.Speed / Plugin.RaceTopSpeed);
             scooter.Animate(Vector3.Dot(delta, root.forward), motion.Steer);
             scooter.Align(null, -motion.Steer * speed * 12f);
-            pose.Apply(scooter.Root, speed, motion.Steer, tuck);
+            pose.Apply(scooter.Root, speed, motion.Steer, Mathf.Max(tuck, scooter.Rev(revving)));
             wind.UpdateSkirts();
         }
 

@@ -11,14 +11,16 @@ public static class StartDashCheck
     private const float RunSeconds = 2f;
     public static string Result = "";
     public static string ShotPath = "";
-    private static bool forward, dash;
+    private static bool forward, shift;
     private static Component jump;
     private static object course;
-    private static float startSpeed, distance;
+    private static float startSpeed, distance, wheelTurn, crouch;
+    private static float[] rivals;
+    private static int slipFrames, quietFrames;
 
     public static void Hold(KeyCode __0, ref bool __result)
     {
-        if ((__0 == KeyCode.W && forward) || (__0 == KeyCode.LeftShift && dash))
+        if ((__0 == KeyCode.W && forward) || (__0 == KeyCode.LeftShift && shift))
             __result = true;
     }
 
@@ -37,23 +39,61 @@ public static class StartDashCheck
             AccessTools.Method(jump.GetType(), "Dismount").Invoke(jump, null);
     }
 
-    private static System.Collections.IEnumerator Launch(PlayerMoveController p, params float[] wToggleSeconds)
+    private static System.Collections.IEnumerator Launch(PlayerMoveController p, params float[] shiftToggleSeconds)
     {
         AccessTools.Method(jump.GetType(), "StartRace").Invoke(jump, new object[] { p, course });
         if (Race.Field("phase").GetValue().ToString() == "Briefing")
             Race.Method("StartCountdown").GetValue();
         var origin = p.transform.position;
         startSpeed = -1f;
+        wheelTurn = crouch = 0f;
+        rivals = null;
+        slipFrames = quietFrames = 0;
         int startFrame = 0;
+        var scooter = p.transform.Find("Scooter");
+        var rear = scooter.Cast<Transform>().First(t => t.name == "Wheel");
+        var front = scooter.Find("Steering/Wheel");
+        var sounds = scooter.GetComponents<AudioSource>();
+        var wheel = rear.localRotation;
+        var still = front.localRotation;
+        var hips = p.maid.body0.m_trBones.GetComponentsInChildren<Transform>(true).First(t => t.name == "Bip01");
+        float standing = 0f;
+        var opponents = ((System.Collections.IEnumerable)Race.Field("opponents").GetValue()).Cast<object>()
+            .Select(o => Traverse.Create(o)).ToArray();
+        var grid = opponents.Select(o => o.Field<Vector3>("Position").Value).ToArray();
         for (int frame = 1; frame < 60 * 8; frame++)
         {
             float time = frame * Step;
-            forward = wToggleSeconds.Count(t => t <= time) % 2 == 1;
+            forward = time > 2.9f;
+            shift = startFrame == 0 ? shiftToggleSeconds.Count(t => t <= time) % 2 == 1 : !GameMain.ConfigManager.game.DefaultMoveRun;
             yield return null;
             yield return new WaitForEndOfFrame();
             string phase = Race.Field("phase").GetValue()?.ToString();
             if (phase == "Countdown" && Vector3.Distance(p.transform.position, origin) > .05f)
                 Check(false, "カウントダウン中に動いた");
+            if (phase == "Countdown")
+            {
+                wheelTurn += Quaternion.Angle(wheel, rear.localRotation);
+                wheel = rear.localRotation;
+                if (Quaternion.Angle(still, front.localRotation) > .1f)
+                    Check(false, "前輪まで回った");
+                float height = hips.position.y - scooter.position.y;
+                if (frame == 20)
+                    standing = height;
+                if (frame == 170)
+                    crouch = standing - height;
+                if (scooter.localEulerAngles.z > .1f && scooter.localEulerAngles.z < 359.9f)
+                    Check(false, "車体が揺れた");
+                if (opponents.Where((o, i) => Vector3.Distance(o.Field<Vector3>("Position").Value, grid[i]) > .01f).Any())
+                    Check(false, "カウントダウン中に対戦メイドが動いた");
+                bool slipping = sounds.Any(a => a.isPlaying && a.clip.name == "Scrape" && a.volume > .1f);
+                if (slipping)
+                    slipFrames++;
+                else
+                    quietFrames++;
+                if (ShotPath != "" && frame == 120)
+                    ScreenCapture.CaptureScreenshot(ShotPath.Replace(".png", "-spin.png"));
+            }
             if (phase != "Racing")
                 continue;
             if (startFrame == 0)
@@ -63,6 +103,8 @@ public static class StartDashCheck
                 if (Mathf.Abs(time - StartAt) > .05f)
                     Check(false, $"カウントダウンの長さが {time:F2} 秒");
             }
+            if (frame == startFrame + 30)
+                rivals = opponents.Select((o, i) => Vector3.Distance(o.Field<Vector3>("Position").Value, grid[i])).ToArray();
             if (ShotPath != "" && frame == startFrame + 20)
                 ScreenCapture.CaptureScreenshot(ShotPath);
             if (frame >= startFrame + Mathf.RoundToInt(RunSeconds / Step))
@@ -71,7 +113,7 @@ public static class StartDashCheck
         var moved = p.transform.position - origin;
         moved.y = 0f;
         distance = moved.magnitude;
-        forward = false;
+        forward = shift = false;
         StopRace();
         yield return null;
     }
@@ -108,34 +150,37 @@ public static class StartDashCheck
             var h = new Harmony(Id);
             h.Patch(typeof(Scourt.Utility.InputUtility).GetMethod("GetKey", new[] { typeof(KeyCode) }), null,
                 new HarmonyMethod(typeof(StartDashCheck).GetMethod("Hold")));
-            dash = !GameMain.ConfigManager.game.DefaultMoveRun;
             UnityEngine.Time.captureDeltaTime = Step;
 
             yield return Launch(p);
-            Check(startSpeed == 0f && distance < .1f, $"W を押さないと発進しない（{startSpeed:F2} m/s、{distance:F2} m）");
-            yield return Launch(p, .5f);
             float normal = distance;
-            Check(startSpeed == 0f && normal > 10f, $"「3」から押しっぱなしは通常の発進（{startSpeed:F2} m/s、2 秒で {normal:F1} m）");
-            yield return Launch(p, 1.9f);
-            Check(startSpeed == 0f && Mathf.Abs(distance - normal) < 1f, $"「2」で押すと通常の発進（{startSpeed:F2} m/s、{distance:F1} m）");
-            yield return Launch(p, 2.5f, 2.8f);
-            Check(startSpeed == 0f && distance < .1f, $"発進前に離すと発動しない（{startSpeed:F2} m/s、{distance:F2} m）");
-            yield return Launch(p, 3.2f);
-            Check(startSpeed == 0f && distance < normal, $"スタートの後に押すと発動しない（{startSpeed:F2} m/s、{distance:F1} m）");
+            Check(startSpeed == 0f && normal > 5f, $"Shift を押さなければ通常の発進（{startSpeed:F2} m/s、2 秒で {normal:F1} m）");
+            Check(wheelTurn < 1f && Mathf.Abs(crouch) < .03f && slipFrames == 0,
+                $"Shift を押さなければ空回りしない（後輪 {wheelTurn:F0} 度、腰の沈み {crouch * 100f:F1} cm、滑り音 {slipFrames} フレーム）");
+            var expected = new[] { 10.5f, 9f, 6.75f };
+            Check(rivals.Length > 0 && rivals.Select((d, i) => Mathf.Abs(d - expected[i]) < .6f).All(near => near),
+                $"対戦メイドが枠ごとの初速で飛び出す（0.5 秒で {string.Join("、", rivals.Select(d => d.ToString("F1")))} m、期待 10.5、9.0、6.8）");
+            yield return Launch(p, .5f);
+            Check(startSpeed == 0f && Mathf.Abs(distance - normal) < 1f, $"「3」から押しっぱなしは通常の発進（{startSpeed:F2} m/s、{distance:F1} m）");
+            Check(wheelTurn > 1000f && crouch > .04f && crouch < .1f && slipFrames > 100 && quietFrames > 20,
+                $"押している間だけ空回り（後輪 {wheelTurn:F0} 度、腰の沈み {crouch * 100f:F1} cm、滑り音 {slipFrames}・無音 {quietFrames} フレーム）");
+            yield return Launch(p, 1.5f, 2.5f);
+            Check(startSpeed == 0f && Mathf.Abs(distance - normal) < 1f, $"発進前に離すと発動しない（{startSpeed:F2} m/s、{distance:F1} m）");
+            Check(slipFrames > 40 && slipFrames < 80, $"離すと滑り音が止まる（{slipFrames} フレーム）");
 
-            var cases = new[] { (Press: 2.1f, Speed: 6.5f), (Press: 2.5f, Speed: 12.5f), (Press: 2.9f, Speed: 18.5f) };
+            var cases = new[] { (Press: 2.9f, Speed: 5.75f), (Press: 2f, Speed: 12.5f), (Press: 1.1f, Speed: 19.25f) };
             float before = normal;
             foreach (var c in cases)
             {
-                ShotPath = c.Press == 2.9f ? shot : "";
+                ShotPath = c.Press == 1.1f ? shot : "";
                 yield return Launch(p, c.Press);
-                Check(Mathf.Abs(startSpeed - c.Speed) < .6f && distance > before + 5f,
-                    $"「1」の {c.Press:F1} 秒で押すと初速 {startSpeed:F2} m/s（期待 {c.Speed}）、2 秒で {distance:F1} m");
+                Check(Mathf.Abs(startSpeed - c.Speed) < .3f && distance > before + 5f,
+                    $"{c.Press:F1} 秒で押すと初速 {startSpeed:F2} m/s（期待 {c.Speed}）、2 秒で {distance:F1} m");
                 before = distance;
             }
             ShotPath = "";
-            yield return Launch(p, .5f, 1.5f, 2.5f);
-            Check(Mathf.Abs(startSpeed - 12.5f) < .6f, $"早押しを離して「1」で押し直すと発動（{startSpeed:F2} m/s）");
+            yield return Launch(p, .5f, .8f, 2f);
+            Check(Mathf.Abs(startSpeed - 12.5f) < .3f, $"早押しを離して押し直すと発動（{startSpeed:F2} m/s）");
             yield return Launch(p, .5f);
             Check(startSpeed == 0f && Mathf.Abs(distance - normal) < 1f, $"前のレースの発動を持ち越さない（{startSpeed:F2} m/s）");
             Result += "完了";
@@ -143,7 +188,7 @@ public static class StartDashCheck
         finally
         {
             Harmony.UnpatchID(Id);
-            forward = dash = false;
+            forward = shift = false;
             ShotPath = "";
             UnityEngine.Time.captureDeltaTime = dt;
             StopRace();
