@@ -13,6 +13,7 @@ public static class StartDashCheck
     public static string Result = "";
     public static string ShotPath = "";
     private static bool forward, shift;
+    private static float forwardFrom;
     private static Component jump;
     private static object course;
     private static float startSpeed, distance, wheelTurn, crouch;
@@ -64,7 +65,7 @@ public static class StartDashCheck
         for (int frame = 1; frame < 60 * 8; frame++)
         {
             float time = frame * Step;
-            forward = time > 2.9f;
+            forward = time >= forwardFrom;
             shift = startFrame == 0 ? shiftToggleSeconds.Count(t => t <= time) % 2 == 1 : !GameMain.ConfigManager.game.DefaultMoveRun;
             yield return null;
             yield return new WaitForEndOfFrame();
@@ -152,6 +153,7 @@ public static class StartDashCheck
             h.Patch(typeof(Scourt.Utility.InputUtility).GetMethod("GetKey", new[] { typeof(KeyCode) }), null,
                 new HarmonyMethod(typeof(StartDashCheck).GetMethod("Hold")));
             UnityEngine.Time.captureDeltaTime = Step;
+            yield return null;
 
             yield return Launch(p);
             float normal = distance;
@@ -177,6 +179,14 @@ public static class StartDashCheck
                 before = distance;
             }
             ShotPath = "";
+            forwardFrom = 2f;
+            yield return Launch(p, .5f);
+            Check(Mathf.Abs(startSpeed - 12.5f) < .3f, $"Shift を先に押し、2.0 秒で W を足すと発動（{startSpeed:F2} m/s）");
+            forwardFrom = float.PositiveInfinity;
+            yield return Launch(p, 1.1f);
+            Check(startSpeed == 0f && distance < .1f && wheelTurn < 1f && slipFrames == 0,
+                $"Shift だけでは空回りも発動もしない（{startSpeed:F2} m/s、{distance:F2} m、滑り音 {slipFrames} フレーム）");
+            forwardFrom = 0f;
             yield return Launch(p, .5f, .8f, 2f);
             Check(Mathf.Abs(startSpeed - 12.5f) < .3f, $"早押しを離して押し直すと発動（{startSpeed:F2} m/s）");
             yield return Launch(p, .5f);
@@ -192,6 +202,7 @@ public static class StartDashCheck
         {
             Harmony.UnpatchID(Id);
             forward = shift = false;
+            forwardFrom = 0f;
             ShotPath = "";
             UnityEngine.Time.captureDeltaTime = dt;
             StopRace();

@@ -186,7 +186,8 @@ namespace CRC3D3.FieldJump
                     }
                     return;
                 }
-                revSince = Scourt.Utility.InputUtility.GetKey(KeyCode.LeftShift) ? revSince ?? elapsed : (float?)null;
+                bool revving = player.playerInput.MoveInput.y > 0f && Scourt.Utility.InputUtility.GetKey(KeyCode.LeftShift);
+                revSince = revving ? revSince ?? elapsed : (float?)null;
                 if (Countdown > 0)
                 {
                     if (Countdown != count)
