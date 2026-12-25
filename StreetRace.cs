@@ -38,7 +38,6 @@ namespace CRC3D3.FieldJump
         private float? revSince;
         internal bool Waiting => phase == Phase.Briefing || phase == Phase.Countdown;
         private int Countdown => Mathf.CeilToInt(3f - elapsed);
-        private bool StartDash => DashSpeed(revSince) > 0f;
         internal bool Revving => phase == Phase.Countdown && revSince.HasValue;
 
         private static float DashSpeed(float? pressedAt) =>

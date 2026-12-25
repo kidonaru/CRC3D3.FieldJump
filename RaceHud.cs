@@ -161,9 +161,8 @@ namespace CRC3D3.FieldJump
             }
             else if (elapsed < .9f)
             {
-                float half = StartDash ? 122 : 76;
-                Panel(-half, 116, half * 2, 44, Lime);
-                Text(-half, 116, half * 2, 44, StartDash ? "スタートダッシュ！" : "スタート！", 23, Navy);
+                Panel(-76, 116, 152, 44, Lime);
+                Text(-76, 116, 152, 44, "スタート！", 23, Navy);
             }
             else if (passed > 0 && elapsed - split < 1.45f)
             {
