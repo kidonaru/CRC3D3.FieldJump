@@ -11,6 +11,7 @@ namespace CRC3D3.FieldJump
     {
         internal const string RaceId = "KickboardRace";
         private const float MashGuardSeconds = .5f;
+        private const float DashWindowStart = 2f;
 
         private enum Phase { Briefing, Countdown, Racing, Result }
 
@@ -34,8 +35,10 @@ namespace CRC3D3.FieldJump
         private GhostRun run, ghost;
         private string ghostPath;
         private GhostRider ghostRider;
+        private float? forwardSince;
         internal bool Waiting => phase == Phase.Briefing || phase == Phase.Countdown;
         private int Countdown => Mathf.CeilToInt(3f - elapsed);
+        private bool StartDash => forwardSince >= DashWindowStart;
 
         internal void Begin(PlayerMoveController player, Jump jump, Course course)
         {
@@ -180,6 +183,7 @@ namespace CRC3D3.FieldJump
                     }
                     return;
                 }
+                forwardSince = player.playerInput.MoveInput.y > 0f ? forwardSince ?? elapsed : (float?)null;
                 if (Countdown > 0)
                 {
                     if (Countdown != count)
@@ -189,6 +193,11 @@ namespace CRC3D3.FieldJump
                 phase = Phase.Racing;
                 elapsed = 0f;
                 jump.Ride.Sound.RaceStart();
+                if (StartDash)
+                {
+                    jump.Ride.RaceMotion.Speed = Mathf.Lerp(5f, 20f, forwardSince.Value - DashWindowStart);
+                    jump.Ride.Sound.StartDash();
+                }
                 return;
             }
 
