@@ -94,27 +94,30 @@ namespace CRC3D3.FieldJump
 
         private void Tutorial()
         {
-            var controls = new (string Key, string Action)[]
+            bool run = GameMain.ConfigManager.game.DefaultMoveRun;
+            var rows = new (string Label, string Text, Color Color)[]
             {
-                ("W", "前に進む。マウスで視点を回すと曲がる"),
-                ("左 Shift + W", "「2」の直後から押し続けるとスタートダッシュ"),
-                ("左 Shift", GameMain.ConfigManager.game.DefaultMoveRun ? "W と同時に押している間だけ低速走行" : "W と同時に押している間だけ高速走行"),
-                (Plugin.JumpKey.ToString(), "ジャンプ。空中でもう一度押すと二段ジャンプ")
+                ("W", run ? "高速で前に進む" : "前に進む", Lime),
+                ("マウス", "視点を回した方向に曲がる", Lime),
+                ("左 Shift + W", run ? "低速で走る" : "高速で走る", Lime),
+                (Plugin.JumpKey.ToString(), "ジャンプ。空中でもう一度押すと二段ジャンプ", Lime),
+                ("スタートダッシュ", run ? "「2」で 左 Shift + W。発進後は Shift を離す" :
+                    "カウント「2」の直後に 左 Shift + W を長押し", Amber),
+                ("赤い矢印", $"急カーブ。手前で {SlowDown}", Amber)
             };
-            float bottom = 157 + controls.Length * 39;
+            float bottom = 157 + rows.Length * 39;
             Panel(-300, 36, 600, 50, Blue);
             Text(-300, 36, 600, 50, "レースの遊び方", 25, Navy);
-            Bar(-300, 91, 600, bottom + 6, Navy);
+            Bar(-300, 91, 600, bottom - 36, Navy);
             Text(-284, 103, 568, 42, $"矢印に沿って、{course.GateCount} か所のゲートを順番に通ります", 18, Color.white);
-            for (int i = 0; i < controls.Length; i++)
+            for (int i = 0; i < rows.Length; i++)
             {
                 float row = 151 + i * 39;
                 Bar(-284, row, 160, 34, Slate);
-                Text(-284, row, 160, 34, controls[i].Key, 16, Lime);
-                Text(-108, row, 392, 34, controls[i].Action, 17, Color.white, TextAnchor.MiddleLeft);
+                Text(-284, row, 160, 34, rows[i].Label, 16, rows[i].Color);
+                Text(-108, row, 392, 34, rows[i].Text, 17, Color.white, TextAnchor.MiddleLeft);
             }
-            Text(-284, bottom, 568, 36, $"赤い矢印の急カーブでは、手前で {SlowDown}します", 17, Amber);
-            Text(-284, bottom + 42, 568, 40, "E でカウントダウン開始", 20, Lime);
+            Text(-284, bottom, 568, 40, "E でカウントダウン開始", 20, Lime);
         }
 
         private void Running()
