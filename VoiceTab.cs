@@ -31,7 +31,7 @@ namespace CRC3D3.FieldJump
         {
             cast = new GUIComboBox<string>
             {
-                items = RaceVoice.Defaults.Keys.ToList(), getName = (key, _) => RaceVoice.Defaults[key].Name,
+                items = RaceVoice.Defaults.Keys.ToList(), getName = (key, _) => CastName(key),
                 onSelected = (_, __) => ReadRows(), labelWidth = 90, contentSize = new Vector2(200, 280)
             };
             scene = new GUIComboBox<RaceScene>
@@ -73,12 +73,18 @@ namespace CRC3D3.FieldJump
             edited = true;
         }
 
-        private Maid FindMaid() => GameMain.CharacterManager.allCharaList.Find(maid =>
-            maid != null && !maid.boMAN && maid.baseStatus.castActor?.castReplaceText == cast.currentItem);
+        private static Maid FindMaid(string key) => GameMain.CharacterManager.allCharaList.Find(maid =>
+            maid != null && !maid.boMAN && maid.baseStatus.castActor?.castReplaceText == key);
+
+        private static string CastName(string key)
+        {
+            var maid = FindMaid(key);
+            return maid == null ? key : $"{maid.status.lastName} {maid.status.firstName}";
+        }
 
         private void Play(Row row)
         {
-            speaker = FindMaid();
+            speaker = FindMaid(cast.currentItem);
             failedId = RaceVoice.Play(speaker, row.Id, row.Cut, out _) ? null : row.Id;
             if (failedId == null)
                 row.Length = GameMain.SoundManager.voicePlayer.GetSourceLength(speaker);
@@ -98,7 +104,7 @@ namespace CRC3D3.FieldJump
             cast.DrawButton("キャラクター", view);
             var player = PlayerMoveController.Instance;
             Jump jump = null;
-            var maid = player != null && player.TryGetComponent(out jump) ? FindMaid() : null;
+            var maid = player != null && player.TryGetComponent(out jump) ? FindMaid(cast.currentItem) : null;
             if (view.DrawButton("同行メイドにする", 180, 22, maid != null && jump.CanChangeCompanion(player, maid),
                 tooltip: "同行メイドを選んだキャラクターに替える。二人乗り中は後席に乗せる"))
                 jump.ChangeCompanion(maid);

@@ -47,10 +47,10 @@ namespace CRC3D3.FieldJump
             [RaceScene.Win] = "1位でゴールしたとき",
             [RaceScene.Lose] = "2位以下でゴールしたとき"
         };
-        internal static readonly Dictionary<string, (string Name, Dictionary<RaceScene, string> Lines)> Defaults =
-            new Dictionary<string, (string, Dictionary<RaceScene, string>)>
+        internal static readonly Dictionary<string, Dictionary<RaceScene, string>> Defaults =
+            new Dictionary<string, Dictionary<RaceScene, string>>
             {
-                ["a3"] = ("a3", new Dictionary<RaceScene, string>
+                ["a3"] = new Dictionary<RaceScene, string>
                 {
                     [RaceScene.Start] = "C01_09101, C01_09186, C01_09283",
                     [RaceScene.Jump] = "C01_09165, C01_09194, C01_09473:0.6",
@@ -61,8 +61,8 @@ namespace CRC3D3.FieldJump
                     [RaceScene.Drift] = "C01_09175, C01_09181, C01_09183",
                     [RaceScene.Win] = "C01_09111, C01_09113, C01_09796_R, C01_09816",
                     [RaceScene.Lose] = "C01_09243, C01_09276, C01_09816"
-                }),
-                ["b3"] = ("b3", new Dictionary<RaceScene, string>
+                },
+                ["b3"] = new Dictionary<RaceScene, string>
                 {
                     [RaceScene.Start] = "C02_08438, C02_08440, C02_08447, C02_08589",
                     [RaceScene.Jump] = "C02_08471:0.45, C02_08500, C02_09152",
@@ -73,8 +73,8 @@ namespace CRC3D3.FieldJump
                     [RaceScene.Drift] = "C02_08465, C02_08481, C02_08484",
                     [RaceScene.Win] = "C02_08448, C02_08450, C02_09142, C02_09162",
                     [RaceScene.Lose] = "C02_08443, C02_08582, C02_09162"
-                }),
-                ["c3"] = ("c3", new Dictionary<RaceScene, string>
+                },
+                ["c3"] = new Dictionary<RaceScene, string>
                 {
                     [RaceScene.Start] = "C03_08225, C03_08373, C03_08392",
                     [RaceScene.Jump] = "C03_08286, C03_08322:0.55, C03_08433:0.36",
@@ -85,8 +85,8 @@ namespace CRC3D3.FieldJump
                     [RaceScene.Drift] = "C03_08267, C03_08354, C03_08390",
                     [RaceScene.Win] = "C03_08235, C03_08284, C03_08949",
                     [RaceScene.Lose] = "C03_08228, C03_08368, C03_08949"
-                }),
-                ["d3"] = ("d3", new Dictionary<RaceScene, string>
+                },
+                ["d3"] = new Dictionary<RaceScene, string>
                 {
                     [RaceScene.Start] = "C04_08558, C04_08719, C04_08720",
                     [RaceScene.Jump] = "C04_08601, C04_08630, C04_09914:0.7",
@@ -97,7 +97,7 @@ namespace CRC3D3.FieldJump
                     [RaceScene.Drift] = "C04_08617, C04_08620, C04_08626",
                     [RaceScene.Win] = "C04_08578, C04_08580, C04_09595",
                     [RaceScene.Lose] = "C04_08573, C04_08679, C04_09595"
-                })
+                }
             };
         private static readonly Dictionary<RaceScene, string> lastLines = new Dictionary<RaceScene, string>();
         private static Maid speaker;
@@ -117,8 +117,8 @@ namespace CRC3D3.FieldJump
             };
             foreach (var cast in Defaults)
                 foreach (var scene in Labels)
-                    file.Bind(cast.Key, scene.Key.ToString(), cast.Value.Lines[scene.Key],
-                        $"{cast.Value.Name}の声（{scene.Value}）。ID をカンマで区切る。ID:秒 でその位置で止める。空なら無言");
+                    file.Bind(cast.Key, scene.Key.ToString(), cast.Value[scene.Key],
+                        $"{scene.Value}の声。ID をカンマで区切る。ID:秒 でその位置で止める。空なら無言");
             file.Save();
             Settings = file;
         }
