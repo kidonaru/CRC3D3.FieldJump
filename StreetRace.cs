@@ -132,7 +132,6 @@ namespace CRC3D3.FieldJump
             phase = Phase.Countdown;
             elapsed = 0f;
             jump.Ride.Sound.Countdown();
-            Say(RaceScene.Start);
         }
 
         internal void Say(RaceScene scene) => voice.Say(jump.Ride.Passenger?.maid, scene);
@@ -228,6 +227,7 @@ namespace CRC3D3.FieldJump
                 foreach (var opponent in opponents)
                     opponent.Launch();
                 settledRank = Rank();
+                Say(RaceScene.Start);
                 return;
             }
 

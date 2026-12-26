@@ -38,7 +38,7 @@ namespace CRC3D3.FieldJump
                 AccessTools.Method(typeof(NativeSoundFileBase), "OnAudioRead"));
         internal static readonly Dictionary<RaceScene, string> Labels = new Dictionary<RaceScene, string>
         {
-            [RaceScene.Start] = "スタート前",
+            [RaceScene.Start] = "スタートしたとき",
             [RaceScene.Jump] = "ジャンプしたとき",
             [RaceScene.Bump] = "壁や対戦メイドにぶつかったとき",
             [RaceScene.Recover] = "直前のゲートに戻ったとき",
@@ -104,7 +104,7 @@ namespace CRC3D3.FieldJump
         private static Maid speaker;
         private static float cutAt;
         private RaceScene current;
-        private float quietUntil;
+        private float quietUntil, driftQuietUntil;
 
         internal static ConfigFile Settings { get; private set; }
 
@@ -126,7 +126,7 @@ namespace CRC3D3.FieldJump
 
         internal void Say(Maid maid, RaceScene scene)
         {
-            if (maid == null || (Time.time < quietUntil && scene <= current) || !Settings.TryGetEntry<string>(
+            if (maid == null || Quiet(maid, scene) || !Settings.TryGetEntry<string>(
                 maid.baseStatus.castActor?.castReplaceText ?? "", scene.ToString(), out var entry))
                 return;
             var lines = Split(entry.Value);
@@ -141,10 +141,24 @@ namespace CRC3D3.FieldJump
             if (!Play(maid, id, cut))
                 return;
             lastLines[scene] = picked;
-            current = scene;
             var voices = GameMain.SoundManager.voicePlayer;
-            quietUntil = Time.time + QuietSeconds +
+            float until = Time.time + QuietSeconds +
                 (cut > 0f ? cut : voices.GetSourceLength(maid)) - voices.GetPlayingTime(maid);
+            if (scene == RaceScene.Drift)
+            {
+                driftQuietUntil = until;
+                return;
+            }
+            current = scene;
+            quietUntil = until;
+        }
+
+        private bool Quiet(Maid maid, RaceScene scene)
+        {
+            if (scene != RaceScene.Drift)
+                return Time.time < quietUntil && scene <= current;
+            return Time.time < driftQuietUntil ||
+                (current != RaceScene.Jump && GameMain.SoundManager.voicePlayer.IsPlayingVoice(maid));
         }
 
         internal static string[] Split(string lines) =>

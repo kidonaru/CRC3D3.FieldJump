@@ -172,13 +172,7 @@ public static class VoiceCheck
             var passenger = ride.Property("Passenger").GetValue<ChaserMoveController>();
             speaker = passenger == null ? null : passenger.maid;
             if (!withPassenger && passenger != null)
-            {
-                GameMain.SoundManager.StopVoice(speaker);
                 ride.Method("DropPassenger").GetValue();
-                Log.Clear();
-                spoken.Clear();
-                starts.Clear();
-            }
             while (Phase == "Countdown")
                 yield return null;
             yield return Lap(p, path, faulty, wholeLap ? null : gates);
@@ -189,7 +183,7 @@ public static class VoiceCheck
             if (withPassenger)
             {
                 Check(speaker != null, "同行メイドが後席に乗る");
-                Check(spoken.Contains("Start"), "スタート前にしゃべる");
+                Check(Log.Count > 0 && Log[0].StartsWith("Racing 0.0 s  Start"), "カウントダウンが終わった瞬間にしゃべる");
                 Check(spoken.Contains("Jump"), "ジャンプでしゃべる");
                 Check(spoken.Contains(race.Field<int>("place").Value == 1 ? "Win" : "Lose"), "順位に合う声がゴールで出る");
                 Check(!foreign, "声の主は後席の同行メイドだけ");
