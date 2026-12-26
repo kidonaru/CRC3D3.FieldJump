@@ -194,7 +194,6 @@ namespace CRC3D3.FieldJump
 
             float dt = Time.deltaTime;
             models.Pulse(Time.time);
-            voice.Update();
             if (Waiting)
             {
                 foreach (var opponent in opponents)

@@ -25,7 +25,7 @@ namespace CRC3D3.FieldJump
     {
         private const float QuietSeconds = 5f;
         private const float CutFadeSeconds = .15f;
-        private static readonly Dictionary<RaceScene, string> Labels = new Dictionary<RaceScene, string>
+        internal static readonly Dictionary<RaceScene, string> Labels = new Dictionary<RaceScene, string>
         {
             [RaceScene.Start] = "スタート前",
             [RaceScene.Jump] = "ジャンプしたとき",
@@ -37,7 +37,7 @@ namespace CRC3D3.FieldJump
             [RaceScene.Win] = "1位でゴールしたとき",
             [RaceScene.Lose] = "2位以下でゴールしたとき"
         };
-        private static readonly Dictionary<string, (string Name, Dictionary<RaceScene, string> Lines)> Defaults =
+        internal static readonly Dictionary<string, (string Name, Dictionary<RaceScene, string> Lines)> Defaults =
             new Dictionary<string, (string, Dictionary<RaceScene, string>)>
             {
                 ["a3"] = ("a3", new Dictionary<RaceScene, string>
@@ -90,12 +90,16 @@ namespace CRC3D3.FieldJump
                 })
             };
         private static readonly Dictionary<RaceScene, string> lastLines = new Dictionary<RaceScene, string>();
-        private readonly ConfigFile settings = LoadSettings();
-        private Maid speaker;
+        private static Maid speaker;
+        private static float cutAt;
         private RaceScene current;
-        private float quietUntil, cutAt;
+        private float quietUntil;
 
-        internal static ConfigFile LoadSettings()
+        internal static ConfigFile Settings { get; private set; }
+
+        internal RaceVoice() => LoadSettings();
+
+        internal static void LoadSettings()
         {
             var file = new ConfigFile(Path.Combine(Paths.ConfigPath, "FieldJump", "voices.cfg"), false)
             {
@@ -106,15 +110,15 @@ namespace CRC3D3.FieldJump
                     file.Bind(cast.Key, scene.Key.ToString(), cast.Value.Lines[scene.Key],
                         $"{cast.Value.Name}の声（{scene.Value}）。ID をカンマで区切る。ID:秒 でその位置で止める。空なら無言");
             file.Save();
-            return file;
+            Settings = file;
         }
 
         internal void Say(Maid maid, RaceScene scene)
         {
-            if (maid == null || (Time.time < quietUntil && scene <= current) || !settings.TryGetEntry<string>(
+            if (maid == null || (Time.time < quietUntil && scene <= current) || !Settings.TryGetEntry<string>(
                 maid.baseStatus.castActor?.castReplaceText ?? "", scene.ToString(), out var entry))
                 return;
-            var lines = Array.FindAll(Array.ConvertAll(entry.Value.Split(','), line => line.Trim()), line => line != "");
+            var lines = Split(entry.Value);
             if (lines.Length == 0)
                 return;
             lastLines.TryGetValue(scene, out var last);
@@ -122,29 +126,48 @@ namespace CRC3D3.FieldJump
             if (others.Length > 0)
                 lines = others;
             string picked = lines[UnityEngine.Random.Range(0, lines.Length)];
-            var parts = picked.Split(':');
-            float cut = 0f;
-            if (parts.Length > 1 && !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out cut))
-                Plugin.Log.LogWarning($"voices.cfg の秒数を読めないため最後まで再生します: {picked}");
-            if (!GameMain.SoundManager.PlayVoice(maid, parts[0].Trim() + ".ogg"))
-            {
-                Plugin.Log.LogWarning($"voices.cfg のボイスを再生できません: {picked}");
+            var (id, cut) = Parse(picked);
+            if (!Play(maid, id, cut))
                 return;
-            }
             lastLines[scene] = picked;
-            speaker = maid;
             current = scene;
-            cutAt = cut;
             quietUntil = Time.time + QuietSeconds +
                 (cut > 0f ? cut : GameMain.SoundManager.voicePlayer.GetSourceLength(maid));
         }
 
-        internal void Update()
+        internal static string[] Split(string lines) =>
+            Array.FindAll(Array.ConvertAll(lines.Split(','), line => line.Trim()), line => line != "");
+
+        internal static (string Id, float Cut) Parse(string line)
         {
-            if (cutAt <= 0f || GameMain.SoundManager.voicePlayer.GetPlayingTime(speaker) < cutAt)
+            var parts = line.Split(':');
+            float cut = 0f;
+            if (parts.Length > 1 && !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out cut))
+                Plugin.Log.LogWarning($"voices.cfg の秒数を読めないため最後まで再生します: {line}");
+            return (parts[0].Trim(), cut);
+        }
+
+        internal static bool Play(Maid maid, string id, float cut)
+        {
+            if (!GameMain.SoundManager.PlayVoice(maid, id + ".ogg"))
+            {
+                Plugin.Log.LogWarning($"ボイスを再生できません: {id}");
+                return false;
+            }
+            speaker = maid;
+            cutAt = cut;
+            return true;
+        }
+
+        internal static void Update()
+        {
+            if (cutAt <= 0f)
+                return;
+            var player = GameMain.SoundManager.voicePlayer.GetPlayer(speaker);
+            if (player.isPlaying && player.time < cutAt)
                 return;
             cutAt = 0f;
-            GameMain.SoundManager.voicePlayer.GetPlayer(speaker).Stop(CutFadeSeconds);
+            player.Stop(CutFadeSeconds);
         }
     }
 }

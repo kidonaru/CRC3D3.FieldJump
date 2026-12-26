@@ -43,6 +43,7 @@ namespace CRC3D3.FieldJump
 
         private void Update()
         {
+            RaceVoice.Update();
             if (toggleKey.GetKeyDown())
             {
                 if (settings.isShowWnd)
@@ -50,6 +51,7 @@ namespace CRC3D3.FieldJump
                 else
                 {
                     settings.isShowWnd = true;
+                    settings.Voices.Reload();
                     windows.OnLoad();
                     windows.OnPluginEnable();
                 }
@@ -77,6 +79,8 @@ namespace CRC3D3.FieldJump
             private readonly ConfigFile config;
             private bool pendingSave;
 
+            internal VoiceTab Voices { get; } = new VoiceTab();
+
             protected override int windowId => 815384;
             protected override string windowTitle => title;
             protected override int minWidth => Mathf.CeilToInt(350 * GUIScale.scale);
@@ -90,6 +94,7 @@ namespace CRC3D3.FieldJump
                 {
                     ("フィールド", DrawField),
                     ("レース", DrawRace),
+                    ("ボイス", () => Voices.Draw(view)),
                     ("操作キー", DrawKeys),
                     ("ウィンドウ", () => scaleRow.Draw(view, "表示倍率 (%)", 110, scale.Value, true))
                 };
@@ -162,6 +167,7 @@ namespace CRC3D3.FieldJump
 
             private void FlushSave()
             {
+                Voices.Save();
                 if (!pendingSave)
                     return;
                 config.SaveOnConfigSet = true;
