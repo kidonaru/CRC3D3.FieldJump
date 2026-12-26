@@ -12,6 +12,7 @@ public static class VoiceCheck
     private const float CornerMargin = .8f;
     private const float IntoWallYaw = 70f;
     private const int UnbeatableBestMs = 1;
+    private const float Audible = .01f;
     public static string Result = "";
     public static readonly List<string> Log = new List<string>();
     private static readonly HashSet<KeyCode> held = new HashSet<KeyCode>();
@@ -20,7 +21,9 @@ public static class VoiceCheck
     private static Traverse race;
     private static string scene;
     private static Maid speaker;
-    private static bool foreign, holdDrift;
+    private static readonly HashSet<string> called = new HashSet<string>();
+    private static readonly float[] output = new float[1024];
+    private static bool foreign, speaking, interrupted;
 
     public static void Hold(KeyCode __0, ref bool __result)
     {
@@ -28,10 +31,14 @@ public static class VoiceCheck
             __result = true;
     }
 
-    public static bool Say(object[] __args)
+    public static void Say(object[] __args)
     {
         scene = __args[1].ToString();
-        return scene != "Drift" || !holdDrift || (spoken.Contains("Jump") && spoken.Contains("Bump"));
+        called.Add(scene);
+        var source = GameMain.SoundManager.voicePlayer.GetPlayer((Maid)__args[0]).source;
+        if (source.isPlaying)
+            source.GetOutputData(output, 0);
+        speaking = source.isPlaying && output.Max(Mathf.Abs) > Audible;
     }
 
     public static void Said() => scene = null;
@@ -42,6 +49,7 @@ public static class VoiceCheck
             return;
         foreign |= speaker != null && maid != speaker;
         spoken.Add(scene);
+        interrupted |= speaking && scene != "Recover" && scene != "Win" && scene != "Lose";
         starts.Add(Time.time);
         float length = GameMain.SoundManager.voicePlayer.GetSourceLength(maid);
         string when = race == null ? "Countdown" : $"{Phase} {race.Field<float>("elapsed").Value:F1} s";
@@ -127,8 +135,8 @@ public static class VoiceCheck
         Log.Clear();
         spoken.Clear();
         starts.Clear();
-        foreign = false;
-        holdDrift = faulty;
+        called.Clear();
+        foreign = interrupted = false;
         race = null;
         var p = PlayerMoveController.Instance;
         var jump = p == null ? null : p.GetComponent("Jump");
@@ -189,13 +197,14 @@ public static class VoiceCheck
             {
                 Check(speaker != null, "同行メイドが後席に乗る");
                 Check(Log.Count > 0 && Log[0].StartsWith("Racing 0.0 s  Start"), "カウントダウンが終わった瞬間にしゃべる");
-                Check(spoken.Contains("Jump"), "ジャンプでしゃべる");
+                Check(called.Contains("Jump"), "ジャンプで声を出そうとする");
                 Check(spoken.Contains(race.Field<int>("place").Value == 1 ? "Win" : "Lose"), "順位に合う声がゴールで出る");
                 Check(!foreign, "声の主は後席の同行メイドだけ");
+                Check(!interrupted, "復帰とゴール以外は、しゃべっている途中の声を切らない");
                 if (faulty)
                 {
                     Check(spoken.Contains("Recover"), "ゲートへの復帰でしゃべる");
-                    Check(spoken.Contains("Bump"), "衝突でしゃべる");
+                    Check(called.Contains("Bump"), "衝突で声を出そうとする");
                 }
                 Result += $"発話 {starts.Count} 回、間隔 最短 {gaps.DefaultIfEmpty().Min():F1} 秒 平均 {gaps.DefaultIfEmpty().Average():F1} 秒\n";
             }

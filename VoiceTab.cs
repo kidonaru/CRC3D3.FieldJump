@@ -79,7 +79,7 @@ namespace CRC3D3.FieldJump
         private void Play(Row row)
         {
             speaker = FindMaid();
-            failedId = RaceVoice.Play(speaker, row.Id, row.Cut) ? null : row.Id;
+            failedId = RaceVoice.Play(speaker, row.Id, row.Cut, out _) ? null : row.Id;
             if (failedId == null)
                 row.Length = GameMain.SoundManager.voicePlayer.GetSourceLength(speaker);
         }

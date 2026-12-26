@@ -27,7 +27,6 @@ namespace CRC3D3.FieldJump
     {
         private const float QuietSeconds = 3f;
         private const float CutFadeSeconds = .15f;
-        private const float SilenceScanSeconds = 3f;
         private const float SilenceToPeak = .01f;
         private const float LeadInSeconds = .02f;
         private static readonly Func<string, bool, ISoundFile> OpenSound =
@@ -104,7 +103,7 @@ namespace CRC3D3.FieldJump
         private static Maid speaker;
         private static float cutAt;
         private RaceScene current;
-        private float quietUntil, driftUntil;
+        private float speakUntil, quietUntil, driftUntil;
 
         internal static ConfigFile Settings { get; private set; }
 
@@ -126,7 +125,7 @@ namespace CRC3D3.FieldJump
 
         internal void Say(Maid maid, RaceScene scene)
         {
-            if (maid == null || Quiet(maid, scene) || !Settings.TryGetEntry<string>(
+            if (maid == null || Quiet(scene) || !Settings.TryGetEntry<string>(
                 maid.baseStatus.castActor?.castReplaceText ?? "", scene.ToString(), out var entry))
                 return;
             var lines = Split(entry.Value);
@@ -138,29 +137,26 @@ namespace CRC3D3.FieldJump
                 lines = others;
             string picked = lines[UnityEngine.Random.Range(0, lines.Length)];
             var (id, cut) = Parse(picked);
-            if (!Play(maid, id, cut))
+            if (!Play(maid, id, cut, out float seconds))
                 return;
             lastLines[scene] = picked;
-            var voices = GameMain.SoundManager.voicePlayer;
-            float until = Time.time +
-                (cut > 0f ? cut : voices.GetSourceLength(maid)) - voices.GetPlayingTime(maid);
+            speakUntil = Time.time + seconds;
             if (scene == RaceScene.Drift)
             {
-                driftUntil = until;
+                driftUntil = speakUntil;
                 return;
             }
             driftUntil = Mathf.Min(driftUntil, Time.time);
             current = scene;
-            quietUntil = until + QuietSeconds;
+            quietUntil = speakUntil + QuietSeconds;
         }
 
-        private bool Quiet(Maid maid, RaceScene scene)
+        private bool Quiet(RaceScene scene)
         {
-            if (scene == RaceScene.Drift)
-                return Time.time < driftUntil + QuietSeconds ||
-                    (current != RaceScene.Jump && GameMain.SoundManager.voicePlayer.IsPlayingVoice(maid));
-            return (Time.time < driftUntil && scene < RaceScene.Recover) ||
-                (Time.time < quietUntil && scene <= current);
+            if (Time.time < speakUntil && scene < RaceScene.Recover)
+                return true;
+            return scene == RaceScene.Drift ? Time.time < driftUntil + QuietSeconds :
+                Time.time < quietUntil && scene <= current;
         }
 
         internal static string[] Split(string lines) =>
@@ -175,30 +171,34 @@ namespace CRC3D3.FieldJump
             return (parts[0].Trim(), cut);
         }
 
-        internal static bool Play(Maid maid, string id, float cut)
+        internal static bool Play(Maid maid, string id, float cut, out float seconds)
         {
+            seconds = 0f;
             if (!GameMain.SoundManager.PlayVoice(maid, id + ".ogg"))
             {
                 Plugin.Log.LogWarning($"ボイスを再生できません: {id}");
                 return false;
             }
-            GameMain.SoundManager.voicePlayer.GetPlayer(maid).time = FindVoiceStart(id + ".ogg");
+            var (start, end) = FindVoice(id + ".ogg");
+            GameMain.SoundManager.voicePlayer.GetPlayer(maid).time = start;
+            seconds = (cut > 0f ? Mathf.Min(cut, end) : end) - start;
             speaker = maid;
             cutAt = cut;
             return true;
         }
 
-        private static float FindVoiceStart(string fileName)
+        private static (float Start, float End) FindVoice(string fileName)
         {
             using var sound = (NativeSoundFileBase)OpenSound(fileName, true);
             var clip = sound.clip;
             int rate = clip.frequency * clip.channels;
-            var samples = new float[Mathf.Min(clip.samples * clip.channels, (int)(rate * SilenceScanSeconds))];
+            var samples = new float[clip.samples * clip.channels];
             sound.Seek(0);
             ReadSound(sound, samples);
             float silence = SilenceToPeak * Mathf.Max(Mathf.Max(samples), -Mathf.Min(samples));
             int start = Array.FindIndex(samples, sample => Mathf.Abs(sample) > silence);
-            return Mathf.Max(0f, start / (float)rate - LeadInSeconds);
+            int end = Array.FindLastIndex(samples, sample => Mathf.Abs(sample) > silence);
+            return (Mathf.Max(0f, start / (float)rate - LeadInSeconds), end / (float)rate);
         }
 
         internal static void Update()
