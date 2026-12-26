@@ -100,6 +100,7 @@ namespace CRC3D3.FieldJump
                 }
             };
         private static readonly Dictionary<RaceScene, string> lastLines = new Dictionary<RaceScene, string>();
+        private static readonly Dictionary<string, bool> available = new Dictionary<string, bool>();
         private static Maid speaker;
         private static float cutAt;
         private RaceScene current;
@@ -121,6 +122,7 @@ namespace CRC3D3.FieldJump
                         $"{scene.Value}の声。ID をカンマで区切る。ID:秒 でその位置で止める。空なら無言");
             file.Save();
             Settings = file;
+            available.Clear();
         }
 
         internal void Say(Maid maid, RaceScene scene)
@@ -128,7 +130,7 @@ namespace CRC3D3.FieldJump
             if (maid == null || Quiet(scene) || !Settings.TryGetEntry<string>(
                 maid.baseStatus.castActor?.castReplaceText ?? "", scene.ToString(), out var entry))
                 return;
-            var lines = Split(entry.Value);
+            var lines = Array.FindAll(Split(entry.Value), line => IsAvailable(Parse(line).Id));
             if (lines.Length == 0)
                 return;
             lastLines.TryGetValue(scene, out var last);
@@ -149,6 +151,17 @@ namespace CRC3D3.FieldJump
             driftUntil = Mathf.Min(driftUntil, Time.time);
             current = scene;
             quietUntil = speakUntil + QuietSeconds;
+        }
+
+        private static bool IsAvailable(string id)
+        {
+            if (available.TryGetValue(id, out bool found))
+                return found;
+            using (var sound = OpenSound(id + ".ogg", true))
+                found = sound?.isVailed == true;
+            if (!found)
+                Plugin.Log.LogWarning($"ゲームに無いボイスを候補から外します: {id}");
+            return available[id] = found;
         }
 
         private bool Quiet(RaceScene scene)
