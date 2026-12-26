@@ -55,7 +55,7 @@ namespace CRC3D3.FieldJump
                 {
                     [RaceScene.Start] = "C01_09101, C01_09186, C01_09283",
                     [RaceScene.Jump] = "C01_09165, C01_09194, C01_09473:0.6",
-                    [RaceScene.Bump] = "C01_09104, C01_10151:0.7, C01_11345, C01_12393:0.75",
+                    [RaceScene.Bump] = "C01_07723, C01_09104, C01_09105",
                     [RaceScene.Recover] = "C01_09110, C01_09163, C01_09282",
                     [RaceScene.Passed] = "C01_09107, C01_09108, C01_09261",
                     [RaceScene.Overtaken] = "C01_09264, C01_09268, C01_09269",
@@ -67,7 +67,7 @@ namespace CRC3D3.FieldJump
                 {
                     [RaceScene.Start] = "C02_08438, C02_08440, C02_08447, C02_08589",
                     [RaceScene.Jump] = "C02_08471:0.45, C02_08500, C02_09152",
-                    [RaceScene.Bump] = "C02_08441, C02_08442:2, C02_08575:0.92, C02_08584:0.6, C02_10385",
+                    [RaceScene.Bump] = "C02_08441, C02_08442:2, C02_08584:0.6",
                     [RaceScene.Recover] = "C02_08469, C02_08526, C02_08588",
                     [RaceScene.Passed] = "C02_08445, C02_08446, C02_08571",
                     [RaceScene.Overtaken] = "C02_08570, C02_08574, C02_08575",
@@ -91,7 +91,7 @@ namespace CRC3D3.FieldJump
                 {
                     [RaceScene.Start] = "C04_08558, C04_08719, C04_08720",
                     [RaceScene.Jump] = "C04_08601, C04_08630, C04_09914:0.7",
-                    [RaceScene.Bump] = "C04_08571, C04_08571:0.77, C04_09774:0.86, C04_09779:0.84",
+                    [RaceScene.Bump] = "C04_08571, C04_09774:0.86, C04_09779:3.67",
                     [RaceScene.Recover] = "C04_08599, C04_08656, C04_08718",
                     [RaceScene.Passed] = "C04_08574, C04_08575, C04_08701",
                     [RaceScene.Overtaken] = "C04_08572, C04_08700, C04_08704",
