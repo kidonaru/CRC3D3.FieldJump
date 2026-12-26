@@ -20,7 +20,7 @@ public static class VoiceCheck
     private static Traverse race;
     private static string scene;
     private static Maid speaker;
-    private static bool foreign;
+    private static bool foreign, holdDrift;
 
     public static void Hold(KeyCode __0, ref bool __result)
     {
@@ -28,7 +28,11 @@ public static class VoiceCheck
             __result = true;
     }
 
-    public static void Say(object[] __args) => scene = __args[1].ToString();
+    public static bool Say(object[] __args)
+    {
+        scene = __args[1].ToString();
+        return scene != "Drift" || !holdDrift || (spoken.Contains("Jump") && spoken.Contains("Bump"));
+    }
 
     public static void Said() => scene = null;
 
@@ -124,6 +128,7 @@ public static class VoiceCheck
         spoken.Clear();
         starts.Clear();
         foreign = false;
+        holdDrift = faulty;
         race = null;
         var p = PlayerMoveController.Instance;
         var jump = p == null ? null : p.GetComponent("Jump");
