@@ -24,7 +24,7 @@ namespace CRC3D3.FieldJump
     internal sealed class RaceVoice
     {
         private const float QuietSeconds = 5f;
-        private const float CutFadeSeconds = .05f;
+        private const float CutFadeSeconds = .15f;
         private static readonly Dictionary<RaceScene, string> Labels = new Dictionary<RaceScene, string>
         {
             [RaceScene.Start] = "スタート前",
@@ -43,8 +43,8 @@ namespace CRC3D3.FieldJump
                 ["a3"] = ("a3", new Dictionary<RaceScene, string>
                 {
                     [RaceScene.Start] = "C01_09101, C01_09186, C01_09283",
-                    [RaceScene.Jump] = "C01_09165, C01_09194, C01_09249:0.73",
-                    [RaceScene.Bump] = "C01_09104:0.81, C01_10151:0.6, C01_12393:0.7",
+                    [RaceScene.Jump] = "C01_09165, C01_09194, C01_09473:0.6",
+                    [RaceScene.Bump] = "C01_10151:0.7, C01_11345, C01_12393:0.75",
                     [RaceScene.Recover] = "C01_09110, C01_09163, C01_09282",
                     [RaceScene.Passed] = "C01_09107, C01_09108, C01_09261",
                     [RaceScene.Overtaken] = "C01_09264, C01_09268, C01_09269",
@@ -55,8 +55,8 @@ namespace CRC3D3.FieldJump
                 ["b3"] = ("b3", new Dictionary<RaceScene, string>
                 {
                     [RaceScene.Start] = "C02_08438, C02_08440, C02_08447, C02_08589",
-                    [RaceScene.Jump] = "C02_08500, C02_08609:0.47, C02_09152",
-                    [RaceScene.Bump] = "C02_08441:0.75, C02_08526:1.1, C02_08584:0.55",
+                    [RaceScene.Jump] = "C02_08471:0.45, C02_08500, C02_09152",
+                    [RaceScene.Bump] = "C02_08575:0.92, C02_08584:0.6, C02_10385",
                     [RaceScene.Recover] = "C02_08469, C02_08526, C02_08588",
                     [RaceScene.Passed] = "C02_08445, C02_08446, C02_08571",
                     [RaceScene.Overtaken] = "C02_08570, C02_08574, C02_08575",
@@ -67,8 +67,8 @@ namespace CRC3D3.FieldJump
                 ["c3"] = ("c3", new Dictionary<RaceScene, string>
                 {
                     [RaceScene.Start] = "C03_08225, C03_08373, C03_08392",
-                    [RaceScene.Jump] = "C03_08252:0.92, C03_08286, C03_08433:0.65",
-                    [RaceScene.Bump] = "C03_08226:0.54, C03_08362:0.49, C03_09133:0.62",
+                    [RaceScene.Jump] = "C03_08286, C03_08322:0.55, C03_08433:0.7",
+                    [RaceScene.Bump] = "C03_06897:0.8, C03_09011:0.96, C03_09133:0.65",
                     [RaceScene.Recover] = "C03_08255, C03_08260, C03_08392",
                     [RaceScene.Passed] = "C03_08230, C03_08231, C03_08358",
                     [RaceScene.Overtaken] = "C03_08357, C03_08360, C03_08361",
@@ -79,8 +79,8 @@ namespace CRC3D3.FieldJump
                 ["d3"] = ("d3", new Dictionary<RaceScene, string>
                 {
                     [RaceScene.Start] = "C04_08558, C04_08719, C04_08720",
-                    [RaceScene.Jump] = "C04_08601, C04_08630, C04_08648:0.6",
-                    [RaceScene.Bump] = "C04_08571:0.77, C04_09657:0.96, C04_09779:0.84",
+                    [RaceScene.Jump] = "C04_08601, C04_08630, C04_09914:0.7",
+                    [RaceScene.Bump] = "C04_08571:0.77, C04_09774:0.86, C04_09779:0.84",
                     [RaceScene.Recover] = "C04_08599, C04_08656, C04_08718",
                     [RaceScene.Passed] = "C04_08574, C04_08575, C04_08701",
                     [RaceScene.Overtaken] = "C04_08572, C04_08700, C04_08704",
