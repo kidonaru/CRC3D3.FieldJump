@@ -104,7 +104,7 @@ namespace CRC3D3.FieldJump
         private static Maid speaker;
         private static float cutAt;
         private RaceScene current;
-        private float quietUntil, driftQuietUntil;
+        private float quietUntil, driftUntil;
 
         internal static ConfigFile Settings { get; private set; }
 
@@ -142,23 +142,25 @@ namespace CRC3D3.FieldJump
                 return;
             lastLines[scene] = picked;
             var voices = GameMain.SoundManager.voicePlayer;
-            float until = Time.time + QuietSeconds +
+            float until = Time.time +
                 (cut > 0f ? cut : voices.GetSourceLength(maid)) - voices.GetPlayingTime(maid);
             if (scene == RaceScene.Drift)
             {
-                driftQuietUntil = until;
+                driftUntil = until;
                 return;
             }
+            driftUntil = Mathf.Min(driftUntil, Time.time);
             current = scene;
-            quietUntil = until;
+            quietUntil = until + QuietSeconds;
         }
 
         private bool Quiet(Maid maid, RaceScene scene)
         {
-            if (scene != RaceScene.Drift)
-                return Time.time < quietUntil && scene <= current;
-            return Time.time < driftQuietUntil ||
-                (current != RaceScene.Jump && GameMain.SoundManager.voicePlayer.IsPlayingVoice(maid));
+            if (scene == RaceScene.Drift)
+                return Time.time < driftUntil + QuietSeconds ||
+                    (current != RaceScene.Jump && GameMain.SoundManager.voicePlayer.IsPlayingVoice(maid));
+            return (Time.time < driftUntil && scene < RaceScene.Recover) ||
+                (Time.time < quietUntil && scene <= current);
         }
 
         internal static string[] Split(string lines) =>
