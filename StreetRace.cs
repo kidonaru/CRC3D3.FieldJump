@@ -388,7 +388,7 @@ namespace CRC3D3.FieldJump
             internal float Finish;
             internal bool Retired => Rider == null;
             internal float ProgressIndex { get; private set; }
-            private readonly float lane, turnIn, pace, revAt;
+            private readonly float lane, turnIn, pace, cornering, revAt;
             private readonly StreetRace race;
             private readonly Course course;
             private int next = 1, lastGate;
@@ -403,11 +403,11 @@ namespace CRC3D3.FieldJump
                 course = race.course;
                 Gate = course.NextGate(0);
                 ColorIndex = index;
-                (lane, turnIn, pace) = index switch
+                (lane, turnIn, pace, cornering) = index switch
                 {
-                    0 => (-1.3f, .4f, 1f),
-                    1 => (1.3f, .24f, .92f),
-                    _ => (2.43f, .23f, .84f)
+                    0 => (-1.3f, .41f, 1f, 1.4f),
+                    1 => (1.3f, .3f, .92f, 1.2f),
+                    _ => (2.43f, .3f, .84f, 1.1f)
                 };
                 revAt = DashWindowStart + UnityEngine.Random.value;
                 yaw = Quaternion.LookRotation(course.StartDirection).eulerAngles.y;
@@ -455,7 +455,7 @@ namespace CRC3D3.FieldJump
             private float SpeedLimit(int i)
             {
                 var route = course.Route;
-                float limit = pace * RideMotion.CornerSpeed(route[i - 1].At, route[i].At, route[i + 1].At);
+                float limit = cornering * RideMotion.CornerSpeed(route[i - 1].At, route[i].At, route[i + 1].At);
                 float rise = course.Grade(i - 1);
                 if (rise > 0f && course.Grade(i) <= LaunchGrade)
                     limit = Mathf.Min(limit, RideMotion.MinLaunchSpeed * Mathf.Sqrt(1f + rise * rise) / rise);
@@ -489,7 +489,7 @@ namespace CRC3D3.FieldJump
                 var input = Vector2.up * pace;
                 if (Mathf.Abs(angle) >= 15f)
                 {
-                    if (Motion.Speed > RideMotion.RaceTurnLimit)
+                    if (Motion.Speed > RideMotion.DriftEntrySpeed)
                         input = Vector2.down;
                 }
                 else if (Motion.Speed * Motion.Speed > target * target + 2f * RideMotion.Brake * brakingRoom)

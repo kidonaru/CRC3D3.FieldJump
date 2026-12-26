@@ -77,6 +77,9 @@ namespace CRC3D3.FieldJump
             return turn;
         }
 
+        internal static float DriftEntrySpeed => Mathf.Lerp(RaceTurnLimit, Plugin.RaceTopSpeed,
+            Mathf.InverseLerp(TurnRate, TopSpeedTurnRate, MinGripRate));
+
         internal static float CornerSpeed(Vector3 before, Vector3 point, Vector3 after)
         {
             var incoming = Vector3.ProjectOnPlane(point - before, Vector3.up);
