@@ -705,7 +705,9 @@ namespace CRC3D3.FieldJump
                      (transform.position.y <= floor.LowerLimit && (lastGround ?? actor.InitPos).y > floor.LowerLimit))
             {
                 var ground = lastGround ?? actor.InitPos;
-                if (Ride == null)
+                if (Race != null)
+                    Race.ReturnToCourse();
+                else if (Ride == null)
                     actor.SetPos(ground);
                 else
                 {

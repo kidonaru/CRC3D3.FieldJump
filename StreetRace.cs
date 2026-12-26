@@ -196,6 +196,14 @@ namespace CRC3D3.FieldJump
             Say(RaceScene.Recover);
         }
 
+        internal void ReturnToCourse()
+        {
+            Recover();
+            recoveredUntil = elapsed + 1.2f;
+            tipUntil = elapsed + 5f;
+            tip = (tip + 1) % Tips.Length;
+        }
+
         internal void Retire()
         {
             jump.Dismount();
@@ -279,12 +287,7 @@ namespace CRC3D3.FieldJump
             {
                 offCourseTime = course.OffCourse(current, last, target) ? offCourseTime + dt : 0f;
                 if (offCourseTime >= .8f)
-                {
-                    Recover();
-                    recoveredUntil = elapsed + 1.2f;
-                    tipUntil = elapsed + 5f;
-                    tip = (tip + 1) % Tips.Length;
-                }
+                    ReturnToCourse();
                 return;
             }
 
