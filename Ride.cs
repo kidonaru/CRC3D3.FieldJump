@@ -12,7 +12,7 @@ namespace CRC3D3.FieldJump
         internal float TurnLimitSpeed => Racing ? RideMotion.RaceTurnLimit : RideMotion.FieldTopSpeed;
         private const float MaxGroundStep = 0.3f;
         private const float BumpVoiceImpact = 8f;
-        private const float DriftVoiceSeconds = .3f;
+        private const float DriftVoiceSeconds = .2f;
         private const float ViewDistance = 5.5f;
         internal const float ViewPitch = 12f;
         internal float ViewTilt { get; private set; }
