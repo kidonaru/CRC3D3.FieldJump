@@ -44,7 +44,7 @@ namespace CRC3D3.FieldJump
             [RaceScene.Recover] = "直前のゲートに戻ったとき",
             [RaceScene.Passed] = "対戦メイドを抜いたとき",
             [RaceScene.Overtaken] = "対戦メイドに抜かれたとき",
-            [RaceScene.Drift] = "長いドリフトを決めたとき",
+            [RaceScene.Drift] = "ドリフトを決めたとき",
             [RaceScene.Win] = "1位でゴールしたとき",
             [RaceScene.Lose] = "2位以下でゴールしたとき"
         };
