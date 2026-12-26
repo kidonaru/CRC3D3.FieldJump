@@ -25,7 +25,7 @@ namespace CRC3D3.FieldJump
 
     internal sealed class RaceVoice
     {
-        private const float QuietSeconds = 5f;
+        private const float QuietSeconds = 3f;
         private const float CutFadeSeconds = .15f;
         private const float SilenceScanSeconds = 3f;
         private const float SilenceToPeak = .01f;
