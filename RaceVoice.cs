@@ -4,7 +4,9 @@ using System.Globalization;
 using System.IO;
 using BepInEx;
 using BepInEx.Configuration;
+using HarmonyLib;
 using UnityEngine;
+using WfSystem.Sound;
 
 namespace CRC3D3.FieldJump
 {
@@ -25,6 +27,15 @@ namespace CRC3D3.FieldJump
     {
         private const float QuietSeconds = 5f;
         private const float CutFadeSeconds = .15f;
+        private const float SilenceScanSeconds = 3f;
+        private const float SilenceToPeak = .01f;
+        private const float LeadInSeconds = .02f;
+        private static readonly Func<string, bool, ISoundFile> OpenSound =
+            AccessTools.MethodDelegate<Func<string, bool, ISoundFile>>(
+                AccessTools.Method(typeof(SoundPlayerCharacterVoice), "CreateSoundFile"));
+        private static readonly Action<NativeSoundFileBase, float[]> ReadSound =
+            AccessTools.MethodDelegate<Action<NativeSoundFileBase, float[]>>(
+                AccessTools.Method(typeof(NativeSoundFileBase), "OnAudioRead"));
         internal static readonly Dictionary<RaceScene, string> Labels = new Dictionary<RaceScene, string>
         {
             [RaceScene.Start] = "スタート前",
@@ -131,8 +142,9 @@ namespace CRC3D3.FieldJump
                 return;
             lastLines[scene] = picked;
             current = scene;
+            var voices = GameMain.SoundManager.voicePlayer;
             quietUntil = Time.time + QuietSeconds +
-                (cut > 0f ? cut : GameMain.SoundManager.voicePlayer.GetSourceLength(maid));
+                (cut > 0f ? cut : voices.GetSourceLength(maid)) - voices.GetPlayingTime(maid);
         }
 
         internal static string[] Split(string lines) =>
@@ -154,9 +166,23 @@ namespace CRC3D3.FieldJump
                 Plugin.Log.LogWarning($"ボイスを再生できません: {id}");
                 return false;
             }
+            GameMain.SoundManager.voicePlayer.GetPlayer(maid).time = FindVoiceStart(id + ".ogg");
             speaker = maid;
             cutAt = cut;
             return true;
+        }
+
+        private static float FindVoiceStart(string fileName)
+        {
+            using var sound = (NativeSoundFileBase)OpenSound(fileName, true);
+            var clip = sound.clip;
+            int rate = clip.frequency * clip.channels;
+            var samples = new float[Mathf.Min(clip.samples * clip.channels, (int)(rate * SilenceScanSeconds))];
+            sound.Seek(0);
+            ReadSound(sound, samples);
+            float silence = SilenceToPeak * Mathf.Max(Mathf.Max(samples), -Mathf.Min(samples));
+            int start = Array.FindIndex(samples, sample => Mathf.Abs(sample) > silence);
+            return Mathf.Max(0f, start / (float)rate - LeadInSeconds);
         }
 
         internal static void Update()
