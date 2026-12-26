@@ -66,7 +66,7 @@ namespace CRC3D3.FieldJump
                 {
                     [RaceScene.Start] = "C02_08438, C02_08440, C02_08447, C02_08589",
                     [RaceScene.Jump] = "C02_08471:0.45, C02_08500, C02_09152",
-                    [RaceScene.Bump] = "C02_08441, C02_08442:2, C02_08584:0.6",
+                    [RaceScene.Bump] = "C02_08441, C02_08442:2, C02_08590, C02_09185",
                     [RaceScene.Recover] = "C02_08469, C02_08526, C02_08588",
                     [RaceScene.Passed] = "C02_08445, C02_08446, C02_08571",
                     [RaceScene.Overtaken] = "C02_08570, C02_08574, C02_08575",
