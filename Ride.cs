@@ -347,7 +347,7 @@ namespace CRC3D3.FieldJump
                     var bone = hair.MagicaCloth2Controller;
                     // 乗員を基準にすると、高速移動が髪の瞬間移動と判定されなくなる。
                     if (bone != null && bone.IsInitialized)
-                        Apply(bone, bone.Cloth, wind: 1.5f, inertia: 0.35f);
+                        Apply(bone, bone.Cloth, wind: 10f, inertia: 0.1f);
                 }
             }
 
