@@ -67,8 +67,8 @@ namespace CRC3D3.FieldJump
                 ["c3"] = ("c3", new Dictionary<RaceScene, string>
                 {
                     [RaceScene.Start] = "C03_08225, C03_08373, C03_08392",
-                    [RaceScene.Jump] = "C03_08286, C03_08322:0.55, C03_08433:0.7",
-                    [RaceScene.Bump] = "C03_06897:0.8, C03_09011:0.96, C03_09133:0.65",
+                    [RaceScene.Jump] = "C03_08286, C03_08322:0.55, C03_08433:0.36",
+                    [RaceScene.Bump] = "C03_06897:0.54, C03_09011:0.34, C03_09133:0.25",
                     [RaceScene.Recover] = "C03_08255, C03_08260, C03_08392",
                     [RaceScene.Passed] = "C03_08230, C03_08231, C03_08358",
                     [RaceScene.Overtaken] = "C03_08357, C03_08360, C03_08361",
