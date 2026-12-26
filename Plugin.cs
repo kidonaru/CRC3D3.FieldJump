@@ -426,6 +426,28 @@ namespace CRC3D3.FieldJump
             }
         }
 
+        internal bool CanChangeCompanion(PlayerMoveController player, Maid maid) =>
+            Race != null ? Race.CanSwapPassenger(maid) :
+            phase == Phase.Ground && Plugin.CanControl(player) && WalkTogether.IsReadyMaid(maid) &&
+            maid != player.maid && !WalkTogether.IsTakingOut(maid);
+
+        internal void ChangeCompanion(Maid maid)
+        {
+            if (Race != null)
+            {
+                Race.SwapPassenger(maid);
+                return;
+            }
+            foreach (var result in GetComponents<StreetRace>())
+                result.StopRace();
+            bool tandem = Ride?.Passenger != null;
+            if (tandem)
+                Ride.DropPassenger();
+            maid.walkTogether.SetWalkTogetherType(WalkTogether.WalkTogetherType.Follow);
+            if (tandem)
+                Ride.BoardPassenger();
+        }
+
         internal void Dismount()
         {
             Race?.StopRace();

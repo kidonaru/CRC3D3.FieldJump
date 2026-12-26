@@ -97,11 +97,11 @@ namespace CRC3D3.FieldJump
             cast.buttonSize = scene.buttonSize = new Vector2(view.viewRect.width - 164, 20);
             cast.DrawButton("キャラクター", view);
             var player = PlayerMoveController.Instance;
-            var race = player != null && player.TryGetComponent<Jump>(out var jump) ? jump.Race : null;
-            var maid = race == null ? null : FindMaid();
-            if (view.DrawButton("レースの同行メイドにする", 180, 22, race != null && race.CanSwapPassenger(maid),
-                tooltip: "レース中に、後席のメイドを選んだキャラクターと入れ替える"))
-                race.SwapPassenger(maid);
+            Jump jump = null;
+            var maid = player != null && player.TryGetComponent(out jump) ? FindMaid() : null;
+            if (view.DrawButton("同行メイドにする", 180, 22, maid != null && jump.CanChangeCompanion(player, maid),
+                tooltip: "同行メイドを選んだキャラクターに替える。二人乗り中は後席に乗せる"))
+                jump.ChangeCompanion(maid);
             scene.DrawButton("場面", view);
             view.DrawLabel(Status(), -1, 22);
 
