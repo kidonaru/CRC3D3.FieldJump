@@ -406,8 +406,8 @@ namespace CRC3D3.FieldJump
                 (lane, turnIn, pace, cornering) = index switch
                 {
                     0 => (-1.3f, .41f, 1f, 1.4f),
-                    1 => (1.3f, .3f, .92f, 1.2f),
-                    _ => (2.43f, .3f, .84f, 1.1f)
+                    1 => (1.3f, .32f, .97f, 1.25f),
+                    _ => (2.43f, .32f, .93f, 1.1f)
                 };
                 revAt = DashWindowStart + UnityEngine.Random.value;
                 yaw = Quaternion.LookRotation(course.StartDirection).eulerAngles.y;
