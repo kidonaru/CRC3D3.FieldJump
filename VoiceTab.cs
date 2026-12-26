@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using BepInEx.Configuration;
 using COM3D2.MotionTimelineEditor;
+using CrcMove.Controller;
 using UnityEngine;
 
 namespace CRC3D3.FieldJump
@@ -72,10 +73,12 @@ namespace CRC3D3.FieldJump
             edited = true;
         }
 
+        private Maid FindMaid() => GameMain.CharacterManager.allCharaList.Find(maid =>
+            maid != null && !maid.boMAN && maid.baseStatus.castActor?.castReplaceText == cast.currentItem);
+
         private void Play(Row row)
         {
-            speaker = GameMain.CharacterManager.allCharaList.Find(maid =>
-                maid != null && !maid.boMAN && maid.baseStatus.castActor?.castReplaceText == cast.currentItem);
+            speaker = FindMaid();
             failedId = RaceVoice.Play(speaker, row.Id, row.Cut) ? null : row.Id;
             if (failedId == null)
                 row.Length = GameMain.SoundManager.voicePlayer.GetSourceLength(speaker);
@@ -93,6 +96,12 @@ namespace CRC3D3.FieldJump
         {
             cast.buttonSize = scene.buttonSize = new Vector2(view.viewRect.width - 164, 20);
             cast.DrawButton("キャラクター", view);
+            var player = PlayerMoveController.Instance;
+            var race = player != null && player.TryGetComponent<Jump>(out var jump) ? jump.Race : null;
+            var maid = race == null ? null : FindMaid();
+            if (view.DrawButton("レースの同行メイドにする", 180, 22, race != null && race.CanSwapPassenger(maid),
+                tooltip: "レース中に、後席のメイドを選んだキャラクターと入れ替える"))
+                race.SwapPassenger(maid);
             scene.DrawButton("場面", view);
             view.DrawLabel(Status(), -1, 22);
 

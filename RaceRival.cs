@@ -19,6 +19,8 @@ namespace CRC3D3.FieldJump
         private bool resumeAnimation;
         private Ride.RideWind wind;
 
+        internal Maid Maid => rider;
+
         internal static Maid[] Candidates(PlayerMoveController player)
         {
             return GameMain.GameManager.castManager.GetMainMaidList()

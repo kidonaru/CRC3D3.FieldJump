@@ -24,6 +24,7 @@ namespace CRC3D3.FieldJump
         private List<Opponent> standings;
         private RaceModels models;
         private List<Maid> hiddenNpcs;
+        private readonly HashSet<Maid> formerPassengers = new HashSet<Maid>();
         private Phase phase;
         private Vector3 previous;
         private float elapsed, split, offCourseTime, recoveredUntil, tipUntil;
@@ -135,6 +136,28 @@ namespace CRC3D3.FieldJump
         }
 
         internal void Say(RaceScene scene) => voice.Say(jump.Ride.Passenger?.maid, scene);
+
+        internal bool CanSwapPassenger(Maid maid) => phase != Phase.Result && jump.Ride?.Passenger != null &&
+            opponents.Exists(o => !o.Retired && o.Rider.Maid == maid);
+
+        internal void SwapPassenger(Maid maid)
+        {
+            var opponent = opponents.Find(o => !o.Retired && o.Rider.Maid == maid);
+            var former = jump.Ride.Passenger.maid;
+            GameMain.SoundManager.StopVoice(former);
+            jump.Ride.DropPassenger();
+            opponent.Rider.Dispose();
+            maid.bodyController.GetPositionAndRotation(out var position, out var rotation);
+            bool swapped = maid.walkTogether.SetWalkTogetherType(
+                CrcMove.WalkTogether.WalkTogetherType.Follow, restoreDailyActivity: false);
+            if (swapped)
+            {
+                former.bodyController.SetPositionAndRotation(position, rotation);
+                formerPassengers.Add(former);
+            }
+            opponent.Rider = new RaceRival(swapped ? former : maid);
+            jump.Ride.BoardPassenger();
+        }
 
         private void WatchRace(float dt)
         {
@@ -355,7 +378,7 @@ namespace CRC3D3.FieldJump
 
         private sealed class Opponent
         {
-            internal RaceRival Rider { get; private set; }
+            internal RaceRival Rider { get; set; }
             internal readonly int ColorIndex;
             internal RideMotion Motion;
             private Vector3 from, escape;
@@ -652,6 +675,10 @@ namespace CRC3D3.FieldJump
             models = null;
             foreach (var opponent in opponents)
                 opponent.Rider?.Dispose();
+            if (player == null || !player.isActiveAndEnabled || CRC.Save.GameSaveManager.IsLoading)
+                return;
+            foreach (var maid in formerPassengers)
+                GameMain.GameManager.worldManager.RestoreDailyActivity(maid);
         }
 
         internal void StopRace()
